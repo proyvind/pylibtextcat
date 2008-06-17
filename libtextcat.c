@@ -8,10 +8,11 @@ static const char __author__[] =
 ";
 
 PyDoc_STRVAR(libTextCat_init__doc__,
-"init(conffile, [prefix='.']) --\n\
-Initialize the text classifier. The textfile conffile should contain a list\n\
+"libTextCatObject(conffile, [prefix]) -- Initialize the text classifier.\n\
+The textfile conffile should contain a list\n\
 of fingerprint filenames and identification strings for the categories.\n\
-The filenames should be reachable from the current working directory.\n\
+The filenames should be reachable from the either the current working\n\
+directory, or the directory specified by 'prefix' argument if given.\n\
 The identification strings will be used in the classification output.");
 
 static int8_t
@@ -43,7 +44,9 @@ libTextCat_init(libTextCatObject *self, PyObject *args)
 }
 
 PyDoc_STRVAR(libTextCat_classify__doc__,
-"classify(buffer, [size]");
+"classify(buffer, [size] -- Return the most likely categories for buffer.\n\
+By default the full buffer will be processed, but the length of buffer to\n\
+process can be specified by the optional 'size' argument");
 static PyObject*
 libTextCat_classify(libTextCatObject *self, PyObject *args)
 {
