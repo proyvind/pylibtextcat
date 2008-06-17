@@ -1,9 +1,8 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 #
 # Python Bindings for libtextcat
 #
-# Copyright (c) 2008 Per Øyvind Karlsen <peroyvind@mandriva.org>
+# Copyright (c) 2008 Per Oyvind Karlsen <peroyvind@mandriva.org>
 # Copyright (c) 2003 WiseGuys Internet B.V.
 #
 # This library is free software; you can redistribute it and/or
@@ -44,7 +43,7 @@ setup(
     name = "pylibtextcat",
     version = version,
     description = descr,
-    author = "Per Øyvind Karlsen",
+    author = "Per Oyvind Karlsen",
     author_email = "peroyvind@mandriva.org",
     url = "http://proyvind.net",
     license = 'BSD',
@@ -55,7 +54,7 @@ setup(
         'Programming Language :: Python',
         'Topic :: Software Development :: Libraries :: Python Modules',
         'Intended Audience :: Developers',
-        'License :: OSI Approved :: BSD',
+        'License :: OSI Approved :: BSD Style',
         'Operating System :: POSIX :: Linux'
     ],
     ext_modules = extens,
