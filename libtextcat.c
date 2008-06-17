@@ -57,15 +57,22 @@ libTextCat_classify(libTextCatObject *self, PyObject *args)
 
 	if(!PyArg_ParseTuple(args, "s#|i", &buffer, &size, &size))
 		return NULL;
+	if(strlen(buffer) < (size_t)size){
+		PyErr_WarnEx(PyExc_Warning,
+				"specified buffer size is larger than the "
+				"actual buffer, defaulting to full buffer", 1);
+		PyErr_Print();
+		size = strlen(buffer);
+	}
 
 	classified = textcat_Classify(self->handle, buffer, size);
 	if(!strcmp(classified, _TEXTCAT_RESULT_SHORT)){
-		PyErr_SetString(PyExc_ValueError, "Document was too short to make a reliable assessment.");
+		PyErr_SetString(shortException, "Document was too short to make a reliable assessment.");
 		goto error;
 	}
 
 	if(!strcmp(classified, _TEXTCAT_RESULT_UNKOWN)){
-		PyErr_SetString(PyExc_ValueError, "Unable to recognize document.");
+		PyErr_SetString(unknownException, "Unable to recognize any languages from document.");
 		goto error;
 	}
 
@@ -179,6 +186,17 @@ initlibtextcat(void)
 		       libtextcat_module_documentation);
     if (m == NULL)
 		return;
+    shortException = PyErr_NewException("TextCat.ShortException", NULL, NULL);
+    if (shortException != NULL) {
+        Py_INCREF(shortException);
+		PyModule_AddObject(m, "ShortException", shortException);
+    }
+
+    unknownException = PyErr_NewException("TextCat.UnknownException", NULL, NULL);
+    if (unknownException != NULL) {
+        Py_INCREF(unknownException);
+		PyModule_AddObject(m, "UnknownException", unknownException);
+    }
 
     Py_INCREF(&libTextCat_Type);
     PyModule_AddObject(m, "TextCat", (PyObject *)&libTextCat_Type);

@@ -10,5 +10,6 @@ typedef struct
         void *handle;
 } libTextCatObject;
 
+PyObject *shortException, *unknownException;
 
 #endif /* LIBTEXTCAT_H */
