@@ -17,7 +17,7 @@ The identification strings will be used in the classification output.");
 static int8_t
 libTextCat_init(libTextCatObject *self, PyObject *args, PyObject *kwargs)
 {
-	PyObject *pyConfFile, *pyPrefix = NULL;
+	PyObject *pyConfFile, *pyPrefix = PyString_FromString(".");
 	static char *kwlist[] = {"conffile", "prefix", 0};
 
 	if (!PyArg_ParseTupleAndKeywords(args, kwargs, "S|S:init",
@@ -25,17 +25,13 @@ libTextCat_init(libTextCatObject *self, PyObject *args, PyObject *kwargs)
 		return -1;
 
 	const char *conffile = PyString_AsString(pyConfFile);
-	if(pyPrefix == NULL){
-		self->handle = textcat_Init(conffile);
-	}else{
-		// libtextcat API requires explicit usage of '/' at end of path, so let's add
-		// one ourself, since this is rather silly..
-		Py_INCREF(pyPrefix);		
-		PyString_ConcatAndDel(&pyPrefix, PyString_FromString("/"));
-		const char *prefix = PyString_AsString(pyPrefix);
-		self->handle = special_textcat_Init(conffile, prefix);
-		Py_DECREF(pyPrefix);
-	}
+	// libtextcat API requires explicit usage of '/' at end of path, so let's add
+	// one ourself, since this is rather silly.. Might affect portability..?
+	Py_INCREF(pyPrefix);
+	PyString_ConcatAndDel(&pyPrefix, PyString_FromString("/"));
+	const char *prefix = PyString_AsString(pyPrefix);
+	self->handle = special_textcat_Init(conffile, prefix);
+	Py_DECREF(pyPrefix);
 	if(self->handle == NULL){
 		PyErr_SetString(PyExc_Exception, "cannot read config file or fingerprint files listed in it.");
 		return -1;
@@ -45,6 +41,11 @@ libTextCat_init(libTextCatObject *self, PyObject *args, PyObject *kwargs)
 
 }
 
+static PyObject*
+libTextCat_classify(PyObject *self, PyObject *args)
+{
+
+}
 static PyMethodDef libtextcat_methods[] = {
 	{0, 0, 0, 0}
 };
