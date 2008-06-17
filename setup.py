@@ -54,7 +54,7 @@ setup(
         'Programming Language :: Python',
         'Topic :: Software Development :: Libraries :: Python Modules',
         'Intended Audience :: Developers',
-        'License :: OSI Approved :: BSD Style',
+        'License :: OSI Approved :: BSD License',
         'Operating System :: POSIX :: Linux'
     ],
     ext_modules = extens,
