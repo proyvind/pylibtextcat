@@ -2,7 +2,7 @@
 #include "libtextcat.h"
 
 static const char __author__[] =
-"The liblzma python module was written by:\n\
+"The libtextcat python module was written by:\n\
 \n\
     Per Øyvind Karlsen <peroyvind@mandriva.org>\n\
 ";
@@ -60,7 +60,8 @@ libTextCat_classify(libTextCatObject *self, PyObject *args)
 	if(strlen(buffer) < (size_t)size){
 		PyErr_WarnEx(PyExc_Warning,
 				"specified buffer size is larger than the "
-				"actual buffer, defaulting to full buffer", 1);
+				"actual buffer, processing the full buffer in "
+				"stead...", 1);
 		PyErr_Print();
 		size = strlen(buffer);
 	}
