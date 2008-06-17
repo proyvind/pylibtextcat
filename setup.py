@@ -34,8 +34,11 @@ version_define = [('VERSION', '"%s"' % version)]
 if 'sdist' in sys.argv:
     os.system('bzr log . > ChangeLog')
 c_files = ['libtextcat.c']
+compile_args = []
+warnflags = ['-Wall', '-Wextra']
+compile_args.extend(warnflags)
 link_args = ['-ltextcat']
-extens=[Extension('libtextcat', c_files, extra_link_args=link_args, define_macros=version_define)]
+extens=[Extension('libtextcat', c_files, extra_compile_args=compile_args, extra_link_args=link_args, define_macros=version_define)]
 
 setup(
     name = "pylibtextcat",
