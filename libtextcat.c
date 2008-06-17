@@ -8,7 +8,7 @@ static const char __author__[] =
 ";
 
 PyDoc_STRVAR(libTextCat_init__doc__,
-"libTextCatObject(conffile, [prefix]) -- Initialize the text classifier.\n\
+"TextCat(conffile, [prefix]) -- Initialize the text classifier.\n\
 The textfile conffile should contain a list\n\
 of fingerprint filenames and identification strings for the categories.\n\
 The filenames should be reachable from the either the current working\n\
@@ -112,7 +112,7 @@ libTextCat_dealloc(libTextCatObject *self)
 PyTypeObject libTextCat_Type = {
 	PyObject_HEAD_INIT(NULL)
 	0,						/*ob_size*/
-	"libtextcat.libTextCat",			/*tp_name*/
+	"libtextcat.TextCat",				/*tp_name*/
 	sizeof(libTextCatObject),			/*tp_basicsize*/
 	0,						/*tp_itemsize*/
 	(destructor)libTextCat_dealloc,			/*tp_dealloc*/
@@ -181,10 +181,11 @@ initlibtextcat(void)
 		return;
 
     Py_INCREF(&libTextCat_Type);
-    PyModule_AddObject(m, "libTextCatObject", (PyObject *)&libTextCat_Type);
+    PyModule_AddObject(m, "TextCat", (PyObject *)&libTextCat_Type);
 
     PyModule_AddObject(m, "__author__", PyString_FromString(__author__));
 
     PyModule_AddStringConstant(m, "__version__", VERSION);
+    PyModule_AddStringConstant(m, "TextCat_version", textcat_Version());
 }
 
