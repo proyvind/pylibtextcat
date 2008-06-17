@@ -60,7 +60,7 @@ libTextCatObject_new(PyTypeObject *type, __attribute__((unused)) PyObject *args,
 libTextCat_dealloc(libTextCatObject *self)
 {
 	textcat_Done(self->handle);
-//	self->ob_type->tp_free((PyObject*)self);
+	self->ob_type->tp_free((PyObject*)self);
 }
 
 PyTypeObject libTextCat_Type = {
@@ -123,7 +123,8 @@ PyMODINIT_FUNC
 initlibtextcat(void)
 {
     PyObject *m;
-    libTextCat_Type.ob_type = &PyType_Type;
+    if (PyType_Ready(&libTextCat_Type) < 0)
+ 	    return;
     m = Py_InitModule3("libtextcat", libtextcat_methods,
 		       libtextcat_module_documentation);
     if (m == NULL)
