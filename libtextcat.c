@@ -20,7 +20,7 @@ libTextCat_init(libTextCatObject *self, PyObject *args, PyObject *kwargs)
 	PyObject *pyConfFile, *pyPrefix = NULL;
 	static char *kwlist[] = {"conffile", "prefix", 0};
 
-	if (!PyArg_ParseTupleAndKeywords(args, kwargs, "O|O:init",
+	if (!PyArg_ParseTupleAndKeywords(args, kwargs, "S|S:init",
 			  kwlist, &pyConfFile, &pyPrefix))
 		return -1;
 
@@ -28,8 +28,13 @@ libTextCat_init(libTextCatObject *self, PyObject *args, PyObject *kwargs)
 	if(pyPrefix == NULL){
 		self->handle = textcat_Init(conffile);
 	}else{
+		// libtextcat API requires explicit usage of '/' at end of path, so let's add
+		// one ourself, since this is rather silly..
+		Py_INCREF(pyPrefix);		
+		PyString_ConcatAndDel(&pyPrefix, PyString_FromString("/"));
 		const char *prefix = PyString_AsString(pyPrefix);
 		self->handle = special_textcat_Init(conffile, prefix);
+		Py_DECREF(pyPrefix);
 	}
 	if(self->handle == NULL){
 		PyErr_SetString(PyExc_Exception, "cannot read config file or fingerprint files listed in it.");
@@ -57,9 +62,11 @@ libTextCatObject_new(PyTypeObject *type, __attribute__((unused)) PyObject *args,
     return (PyObject *)self;
 }
 
+static void
 libTextCat_dealloc(libTextCatObject *self)
 {
-	textcat_Done(self->handle);
+	if(self->handle != NULL)
+		textcat_Done(self->handle);
 	self->ob_type->tp_free((PyObject*)self);
 }
 
