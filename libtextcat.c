@@ -1,0 +1,140 @@
+#include <libtextcat/textcat.h>
+#include "libtextcat.h"
+
+static const char __author__[] =
+"The liblzma python module was written by:\n\
+\n\
+    Per Øyvind Karlsen <peroyvind@mandriva.org>\n\
+";
+
+PyDoc_STRVAR(libTextCat_init__doc__,
+"init(conffile, [prefix='.']) --\n\
+Initialize the text classifier. The textfile conffile should contain a list\n\
+of fingerprint filenames and identification strings for the categories.\n\
+The filenames should be reachable from the current working directory.\n\
+The identification strings will be used in the classification output.");
+
+static int8_t
+libTextCat_init(libTextCatObject *self, PyObject *args, PyObject *kwargs)
+{
+	PyObject *pyConfFile, *pyPrefix = NULL;
+	static char *kwlist[] = {"conffile", "prefix", 0};
+
+	if (!PyArg_ParseTupleAndKeywords(args, kwargs, "O|O:init",
+			  kwlist, &pyConfFile, &pyPrefix))
+		return -1;
+
+	const char *conffile = PyString_AsString(pyConfFile);
+	if(pyPrefix == NULL){
+		self->handle = textcat_Init(conffile);
+	}else{
+		const char *prefix = PyString_AsString(pyPrefix);
+		self->handle = special_textcat_Init(conffile, prefix);
+		printf("%s\n", prefix);
+	}
+	if(self->handle == NULL){
+		PyErr_SetString(PyExc_Exception, "cannot read config file or fingerprint files listed in it.");
+		return -1;
+	}
+
+	return 0;
+
+}
+
+static PyMethodDef libtextcat_methods[] = {
+	{0, 0, 0, 0}
+};
+
+static PyObject *
+libTextCatObject_new(PyTypeObject *type, __attribute__((unused)) PyObject *args, __attribute__((unused)) PyObject *kwargs)
+{
+    libTextCatObject *self;
+    self = (libTextCatObject *)type->tp_alloc(type, 0);
+    if(self == NULL){
+	    Py_DECREF(self);
+	    return NULL;
+    }
+
+    return (PyObject *)self;
+}
+
+libTextCat_dealloc(libTextCatObject *self)
+{
+	//textcat_Done(self->handle);
+//	self->ob_type->tp_free((PyObject*)self);
+}
+
+PyTypeObject libTextCat_Type = {
+	PyObject_HEAD_INIT(NULL)
+	0,										/*ob_size*/
+	"libtextcat.libTextCat",				/*tp_name*/
+	sizeof(libTextCatObject),				/*tp_basicsize*/
+	0,										/*tp_itemsize*/
+	(destructor)libTextCat_dealloc,		/*tp_dealloc*/
+	0,										/*tp_print*/
+	0,										/*tp_getattr*/
+	0,										/*tp_setattr*/
+	0,										/*tp_compare*/
+	0,										/*tp_repr*/
+	0,										/*tp_as_number*/
+	0,										/*tp_as_sequence*/
+	0,										/*tp_as_mapping*/
+	0,										/*tp_hash*/
+	0,										/*tp_call*/
+	0,										/*tp_str*/
+	0,				/*tp_getattro*/
+	0,				/*tp_setattro*/
+	0,										/*tp_as_buffer*/
+	Py_TPFLAGS_DEFAULT|Py_TPFLAGS_BASETYPE, /*tp_flags*/
+	libTextCat_init__doc__,         			/*tp_doc*/
+	0,										/*tp_traverse*/
+	0,										/*tp_clear*/
+	0,										/*tp_richcompare*/
+	0,										/*tp_weaklistoffset*/
+	0,										/*tp_iter*/
+	0,										/*tp_iternext*/
+	0,					/*tp_methods*/
+	0,					/*tp_members*/
+	0,										/*tp_getset*/
+	0,										/*tp_base*/
+	0,										/*tp_dict*/
+	0,										/*tp_descr_get*/
+	0,										/*tp_descr_set*/
+	0,										/*tp_dictoffset*/
+	(initproc)libTextCat_init,				/*tp_init*/
+	PyType_GenericAlloc,					/*tp_alloc*/
+	libTextCatObject_new,					/*tp_new*/
+	0,							/*tp_free*/
+	0,										/*tp_is_gc*/
+	0,										/*tp_bases*/
+	0,										/*tp_mro*/
+	0,										/*tp_cache*/
+	0,										/*tp_subclasses*/
+	0,										/*tp_weaklist*/
+	0										/*tp_del*/
+};
+
+PyDoc_STRVAR(libtextcat_module_documentation,
+"The python libTextCat module provides a interface for the libTextCat\n\
+library.");
+
+/* declare function before defining it to avoid compile warnings */
+PyMODINIT_FUNC initlibtextcat(void);
+PyMODINIT_FUNC
+initlibtextcat(void)
+{
+    PyObject *m;
+    libTextCat_Type.ob_type = &PyType_Type;
+    m = Py_InitModule3("libtextcat", libtextcat_methods,
+		       libtextcat_module_documentation);
+    if (m == NULL)
+		return;
+
+    Py_INCREF(&libTextCat_Type);
+    PyModule_AddObject(m, "libTextCatObject", (PyObject *)&libTextCat_Type);
+
+    PyModule_AddObject(m, "__author__", PyString_FromString(__author__));
+
+    PyModule_AddStringConstant(m, "__version__", VERSION);
+}
+
