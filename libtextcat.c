@@ -15,21 +15,22 @@ The filenames should be reachable from the current working directory.\n\
 The identification strings will be used in the classification output.");
 
 static int8_t
-libTextCat_init(libTextCatObject *self, PyObject *args, PyObject *kwargs)
+libTextCat_init(libTextCatObject *self, PyObject *args)
 {
 	PyObject *pyConfFile, *pyPrefix = PyString_FromString(".");
-	static char *kwlist[] = {"conffile", "prefix", 0};
-
-	if (!PyArg_ParseTupleAndKeywords(args, kwargs, "S|S:init",
-			  kwlist, &pyConfFile, &pyPrefix))
+	const char *conffile, *prefix;
+	if (!PyArg_ParseTuple(args, "S|S:init",
+			  &pyConfFile, &pyPrefix))
 		return -1;
 
-	const char *conffile = PyString_AsString(pyConfFile);
-	// libtextcat API requires explicit usage of '/' at end of path, so let's add
-	// one ourself, since this is rather silly.. Might affect portability..?
+	conffile = PyString_AsString(pyConfFile);
+	/* libtextcat API requires explicit usage of "/" at end of path, so
+	 * let's add one ourself, since this is rather silly..
+	 * But what about portability..? Will "/" work for Windows..?
+	 */
 	Py_INCREF(pyPrefix);
 	PyString_ConcatAndDel(&pyPrefix, PyString_FromString("/"));
-	const char *prefix = PyString_AsString(pyPrefix);
+	prefix = PyString_AsString(pyPrefix);
 	self->handle = special_textcat_Init(conffile, prefix);
 	Py_DECREF(pyPrefix);
 	if(self->handle == NULL){
@@ -41,12 +42,46 @@ libTextCat_init(libTextCatObject *self, PyObject *args, PyObject *kwargs)
 
 }
 
+PyDoc_STRVAR(libTextCat_classify__doc__,
+"classify(buffer, [size]");
 static PyObject*
-libTextCat_classify(PyObject *self, PyObject *args)
+libTextCat_classify(libTextCatObject *self, PyObject *args)
 {
+	Py_ssize_t size;
+	const char *buffer;
+	char *classified, *language;
+	PyObject *languages = NULL;
+
+	if(!PyArg_ParseTuple(args, "s#|i", &buffer, &size, &size))
+		return NULL;
+
+	classified = textcat_Classify(self->handle, buffer, size);
+	if(!strcmp(classified, _TEXTCAT_RESULT_SHORT)){
+		PyErr_SetString(PyExc_ValueError, "Document was too short to make a reliable assessment.");
+		goto error;
+	}
+
+	if(!strcmp(classified, _TEXTCAT_RESULT_UNKOWN)){
+		PyErr_SetString(PyExc_ValueError, "Unable to recognize document.");
+		goto error;
+	}
+
+	languages = PyList_New(0);
+	while((language = strtok_r(classified, "[", &classified)) != NULL){
+		if(PyList_Append(languages, PyString_FromStringAndSize(language, strlen(language)-1)) < 0)
+			goto error;
+	}
+	return languages;
+
+ error:
+	Py_XDECREF(languages);
+	return NULL;	
 
 }
-static PyMethodDef libtextcat_methods[] = {
+static PyMethodDef libTextCatObject_methods[] = {
+    	{"classify", (PyCFunction)libTextCat_classify, METH_VARARGS | METH_KEYWORDS,
+		libTextCat_classify__doc__},
+	
 	{0, 0, 0, 0}
 };
 
@@ -73,52 +108,56 @@ libTextCat_dealloc(libTextCatObject *self)
 
 PyTypeObject libTextCat_Type = {
 	PyObject_HEAD_INIT(NULL)
-	0,										/*ob_size*/
-	"libtextcat.libTextCat",				/*tp_name*/
-	sizeof(libTextCatObject),				/*tp_basicsize*/
-	0,										/*tp_itemsize*/
-	(destructor)libTextCat_dealloc,		/*tp_dealloc*/
-	0,										/*tp_print*/
-	0,										/*tp_getattr*/
-	0,										/*tp_setattr*/
-	0,										/*tp_compare*/
-	0,										/*tp_repr*/
-	0,										/*tp_as_number*/
-	0,										/*tp_as_sequence*/
-	0,										/*tp_as_mapping*/
-	0,										/*tp_hash*/
-	0,										/*tp_call*/
-	0,										/*tp_str*/
-	0,				/*tp_getattro*/
-	0,				/*tp_setattro*/
-	0,										/*tp_as_buffer*/
-	Py_TPFLAGS_DEFAULT|Py_TPFLAGS_BASETYPE, /*tp_flags*/
-	libTextCat_init__doc__,         			/*tp_doc*/
-	0,										/*tp_traverse*/
-	0,										/*tp_clear*/
-	0,										/*tp_richcompare*/
-	0,										/*tp_weaklistoffset*/
-	0,										/*tp_iter*/
-	0,										/*tp_iternext*/
-	0,					/*tp_methods*/
-	0,					/*tp_members*/
-	0,										/*tp_getset*/
-	0,										/*tp_base*/
-	0,										/*tp_dict*/
-	0,										/*tp_descr_get*/
-	0,										/*tp_descr_set*/
-	0,										/*tp_dictoffset*/
-	(initproc)libTextCat_init,				/*tp_init*/
-	PyType_GenericAlloc,					/*tp_alloc*/
-	libTextCatObject_new,					/*tp_new*/
-	0,							/*tp_free*/
-	0,										/*tp_is_gc*/
-	0,										/*tp_bases*/
-	0,										/*tp_mro*/
-	0,										/*tp_cache*/
-	0,										/*tp_subclasses*/
-	0,										/*tp_weaklist*/
-	0										/*tp_del*/
+	0,						/*ob_size*/
+	"libtextcat.libTextCat",			/*tp_name*/
+	sizeof(libTextCatObject),			/*tp_basicsize*/
+	0,						/*tp_itemsize*/
+	(destructor)libTextCat_dealloc,			/*tp_dealloc*/
+	0,						/*tp_print*/
+	0,						/*tp_getattr*/
+	0,						/*tp_setattr*/
+	0,						/*tp_compare*/
+	0,						/*tp_repr*/
+	0,						/*tp_as_number*/
+	0,						/*tp_as_sequence*/
+	0,						/*tp_as_mapping*/
+	0,						/*tp_hash*/
+	0,						/*tp_call*/
+	0,						/*tp_str*/
+	0,						/*tp_getattro*/
+	0,						/*tp_setattro*/
+	0,						/*tp_as_buffer*/
+	Py_TPFLAGS_DEFAULT|Py_TPFLAGS_BASETYPE,		/*tp_flags*/
+	libTextCat_init__doc__,         		/*tp_doc*/
+	0,						/*tp_traverse*/
+	0,						/*tp_clear*/
+	0,						/*tp_richcompare*/
+	0,						/*tp_weaklistoffset*/
+	0,						/*tp_iter*/
+	0,						/*tp_iternext*/
+	libTextCatObject_methods,			/*tp_methods*/
+	0,						/*tp_members*/
+	0,						/*tp_getset*/
+	0,						/*tp_base*/
+	0,						/*tp_dict*/
+	0,						/*tp_descr_get*/
+	0,						/*tp_descr_set*/
+	0,						/*tp_dictoffset*/
+	(initproc)libTextCat_init,			/*tp_init*/
+	PyType_GenericAlloc,				/*tp_alloc*/
+	libTextCatObject_new,				/*tp_new*/
+	0,						/*tp_free*/
+	0,						/*tp_is_gc*/
+	0,						/*tp_bases*/
+	0,						/*tp_mro*/
+	0,						/*tp_cache*/
+	0,						/*tp_subclasses*/
+	0,						/*tp_weaklist*/
+	0						/*tp_del*/
+};
+
+static PyMethodDef libtextcat_methods[] = {
+	{0, 0, 0, 0}
 };
 
 PyDoc_STRVAR(libtextcat_module_documentation,
