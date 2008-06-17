@@ -1,11 +1,11 @@
 #!/usr/bin/env python
+# -*- coding: utf-8 -*-
 #
 # Python Bindings for libtextcat
 #
 # Copyright (c) 2008 Per Øyvind Karlsen <peroyvind@mandriva.org>
 #
 # All rights reserved.
-# 
 import sys, os
 from warnings import warn
 from setuptools import setup, Extension
