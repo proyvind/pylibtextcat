@@ -30,7 +30,6 @@ libTextCat_init(libTextCatObject *self, PyObject *args, PyObject *kwargs)
 	}else{
 		const char *prefix = PyString_AsString(pyPrefix);
 		self->handle = special_textcat_Init(conffile, prefix);
-		printf("%s\n", prefix);
 	}
 	if(self->handle == NULL){
 		PyErr_SetString(PyExc_Exception, "cannot read config file or fingerprint files listed in it.");
@@ -60,7 +59,7 @@ libTextCatObject_new(PyTypeObject *type, __attribute__((unused)) PyObject *args,
 
 libTextCat_dealloc(libTextCatObject *self)
 {
-	//textcat_Done(self->handle);
+	textcat_Done(self->handle);
 //	self->ob_type->tp_free((PyObject*)self);
 }
 
