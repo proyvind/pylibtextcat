@@ -15,7 +15,7 @@ The filenames should be reachable from the either the current working\n\
 directory, or the directory specified by 'prefix' argument if given.\n\
 The identification strings will be used in the classification output.");
 
-static int8_t
+static int
 libTextCat_init(libTextCatObject *self, PyObject *args)
 {
 	PyObject *pyConfFile, *pyPrefix = PyString_FromString(".");
