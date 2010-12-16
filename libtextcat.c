@@ -1,3 +1,5 @@
+#define PY_SSIZE_T_CLEAN 1
+
 #include <Python.h>
 #include <osdefs.h>
 #include <structmember.h>
@@ -43,6 +45,7 @@ libTextCat_init(libTextCatObject *self, PyObject *args)
 #ifdef _UTF8_
 	char prefix[MAXPATHLEN];
 	const char *path = NULL;
+
 	if (!PyArg_ParseTuple(args, "s|s:init",
 			  &confFile, &path))
 #else
