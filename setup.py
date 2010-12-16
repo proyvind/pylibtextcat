@@ -13,7 +13,7 @@ from setuptools import setup, Extension
 descr = "Python bindings for libTextCat"
 long_descr = """PylibTextCat provides a python interface for the libTextCat
 library."""
-version = '0.1'
+version = '0.2'
 version_define = [('VERSION', '"%s"' % version)]
 
 # FIXME: Probably some nicer way to do this
