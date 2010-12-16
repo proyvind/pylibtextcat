@@ -39,29 +39,25 @@ The identification strings will be used in the classification output.");
 static int
 libTextCat_init(libTextCatObject *self, PyObject *args)
 {
-	PyObject *pyConfFile;
 	const char *confFile;
 #ifdef _UTF8_
-	PyObject *pyPrefix = PyString_FromString(".");
-	const char *prefix;
-	if (!PyArg_ParseTuple(args, "S|S:init",
-			  &pyConfFile, &pyPrefix))
+	char prefix[MAXPATHLEN];
+	const char *path = NULL;
+	if (!PyArg_ParseTuple(args, "s|s:init",
+			  &confFile, &path))
 #else
-	if (!PyArg_ParseTuple(args, "S:init",
-			  &pyConfFile))
+	if (!PyArg_ParseTuple(args, "s:init",
+			  &confFile))
 #endif
 		return -1;
 
-	confFile = PyString_AsString(pyConfFile);
 #ifdef _UTF8_
-	Py_INCREF(pyPrefix);
-	PyString_ConcatAndDel(&pyPrefix, PyString_FromFormat("%c", SEP));
-	prefix = PyString_AsString(pyPrefix);
-	self->handle = special_textcat_Init(confFile, prefix);
-	Py_DECREF(pyPrefix);
-#else
-	self->handle = textcat_Init(confFile);
+	if(path != NULL) {
+		PyOS_snprintf(prefix, sizeof(prefix), "%s%c", path, SEP);
+		self->handle = special_textcat_Init(confFile, prefix);
+	} else
 #endif
+		self->handle = textcat_Init(confFile);
 	if(self->handle == NULL){
 		PyErr_SetString(PyExc_Exception, "cannot read config file or fingerprint files listed in it.");
 		return -1;
