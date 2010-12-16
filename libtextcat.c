@@ -71,7 +71,7 @@ libTextCat_init(libTextCatObject *self, PyObject *args)
 }
 
 PyDoc_STRVAR(libTextCat_classify__doc__,
-"classify(buffer, [size] -- Return the most likely categories for buffer.\n\
+"classify(buffer, [size]) -- Return the most likely categories for buffer.\n\
 By default the full buffer will be processed, but the length of buffer to\n\
 process can be specified by the optional 'size' argument");
 static PyObject*
