@@ -1,7 +1,18 @@
+#include <Python.h>
 #include <osdefs.h>
+#include <structmember.h>
+
 #include <libtextcat/textcat.h>
 #include <libtextcat/constants.h>
-#include "libtextcat.h"
+
+typedef struct
+{
+        PyObject_HEAD
+        void *handle;
+} libTextCatObject;
+
+static PyObject	*shortException = NULL,
+		*unknownException = NULL;
 
 static const char __author__[] =
 "The libtextcat python module was written by:\n\
@@ -106,6 +117,7 @@ libTextCat_classify(libTextCatObject *self, PyObject *args)
 	return NULL;	
 
 }
+
 static PyMethodDef libTextCatObject_methods[] = {
     	{"classify", (PyCFunction)libTextCat_classify, METH_VARARGS | METH_KEYWORDS,
 		libTextCat_classify__doc__},
@@ -134,7 +146,8 @@ libTextCat_dealloc(libTextCatObject *self)
 	self->ob_type->tp_free((PyObject*)self);
 }
 
-PyTypeObject libTextCat_Type = {
+static PyTypeObject
+libTextCat_Type = {
 	PyObject_HEAD_INIT(NULL)
 	0,						/*ob_size*/
 	"libtextcat.TextCat",				/*tp_name*/
@@ -184,7 +197,8 @@ PyTypeObject libTextCat_Type = {
 	0						/*tp_del*/
 };
 
-static PyMethodDef libtextcat_methods[] = {
+static PyMethodDef
+libtextcat_methods[] = {
 	{0, 0, 0, 0}
 };
 
@@ -193,7 +207,6 @@ PyDoc_STRVAR(libtextcat_module_documentation,
 library.");
 
 /* declare function before defining it to avoid compile warnings */
-PyMODINIT_FUNC initlibtextcat(void);
 PyMODINIT_FUNC
 initlibtextcat(void)
 {
