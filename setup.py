@@ -3,7 +3,7 @@
 #
 # Python Bindings for libtextcat
 #
-# Copyright (c) 2008 Per Øyvind Karlsen <peroyvind@mandriva.org>
+# Copyright (c) 2008-2010 Per Øyvind Karlsen <peroyvind@mandriva.org>
 #
 # All rights reserved.
 import sys, os
