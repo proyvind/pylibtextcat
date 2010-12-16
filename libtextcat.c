@@ -1,3 +1,4 @@
+#include <osdefs.h>
 #include <libtextcat/textcat.h>
 #include <libtextcat/constants.h>
 #include "libtextcat.h"
@@ -41,13 +42,9 @@ libTextCat_init(libTextCatObject *self, PyObject *args)
 		return -1;
 
 	confFile = PyString_AsString(pyConfFile);
-	/* libtextcat API requires explicit usage of "/" at end of path, so
-	 * let's add one ourself, since this is rather silly..
-	 * But what about portability..? Will "/" work for Windows..?
-	 */
 #ifdef _UTF8_
 	Py_INCREF(pyPrefix);
-	PyString_ConcatAndDel(&pyPrefix, PyString_FromString("/"));
+	PyString_ConcatAndDel(&pyPrefix, PyString_FromFormat("%c", SEP));
 	prefix = PyString_AsString(pyPrefix);
 	self->handle = special_textcat_Init(confFile, prefix);
 	Py_DECREF(pyPrefix);
