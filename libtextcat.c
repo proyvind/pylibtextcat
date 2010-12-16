@@ -1,4 +1,5 @@
 #include <libtextcat/textcat.h>
+#include <libtextcat/constants.h>
 #include "libtextcat.h"
 
 static const char __author__[] =
@@ -8,32 +9,51 @@ static const char __author__[] =
 ";
 
 PyDoc_STRVAR(libTextCat_init__doc__,
-"TextCat(conffile, [prefix]) -- Initialize the text classifier.\n\
+"TextCat(conffile"
+#ifdef _UTF8_
+", [prefix]"
+#endif
+") -- Initialize the text classifier.\n\
 The textfile conffile should contain a list\n\
-of fingerprint filenames and identification strings for the categories.\n\
-The filenames should be reachable from the either the current working\n\
-directory, or the directory specified by 'prefix' argument if given.\n\
-The identification strings will be used in the classification output.");
+of fingerprint filenames and identification strings for the categories.\n"
+#ifdef _UTF8_
+"The filenames should be reachable from either the current working\n\
+directory, or the directory specified by 'prefix' argument if given.\n"
+#else
+"The filenames should be reachable from the current working directory.\n"
+#endif
+"The identification strings will be used in the classification output.");
 
 static int
 libTextCat_init(libTextCatObject *self, PyObject *args)
 {
-	PyObject *pyConfFile, *pyPrefix = PyString_FromString(".");
-	const char *conffile, *prefix;
+	PyObject *pyConfFile;
+	const char *confFile;
+#ifdef _UTF8_
+	PyObject *pyPrefix = PyString_FromString(".");
+	const char *prefix;
 	if (!PyArg_ParseTuple(args, "S|S:init",
 			  &pyConfFile, &pyPrefix))
+#else
+	if (!PyArg_ParseTuple(args, "S:init",
+			  &pyConfFile))
+#endif
 		return -1;
 
-	conffile = PyString_AsString(pyConfFile);
+	confFile = PyString_AsString(pyConfFile);
 	/* libtextcat API requires explicit usage of "/" at end of path, so
 	 * let's add one ourself, since this is rather silly..
 	 * But what about portability..? Will "/" work for Windows..?
 	 */
+#ifdef _UTF8_
 	Py_INCREF(pyPrefix);
 	PyString_ConcatAndDel(&pyPrefix, PyString_FromString("/"));
 	prefix = PyString_AsString(pyPrefix);
-	self->handle = special_textcat_Init(conffile, prefix);
+	self->handle = special_textcat_Init(confFile, prefix);
 	Py_DECREF(pyPrefix);
+#else
+	self->handle = textcat_Init(confFile);
+#endif
 	if(self->handle == NULL){
 		PyErr_SetString(PyExc_Exception, "cannot read config file or fingerprint files listed in it.");
 		return -1;
