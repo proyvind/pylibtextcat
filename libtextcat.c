@@ -20,22 +20,22 @@ static const char __author__[] =
     Per Øyvind Karlsen <peroyvind@mandriva.org>\n\
 ";
 
+#ifdef _UTF8_
 PyDoc_STRVAR(libTextCat_init__doc__,
-"TextCat(conffile"
-#ifdef _UTF8_
-", [prefix]"
-#endif
-") -- Initialize the text classifier.\n\
+"TextCat(conffile, [prefix]) -- Initialize the text classifier.\n\
 The textfile conffile should contain a list\n\
-of fingerprint filenames and identification strings for the categories.\n"
-#ifdef _UTF8_
-"The filenames should be reachable from either the current working\n\
-directory, or the directory specified by 'prefix' argument if given.\n"
+of fingerprint filenames and identification strings for the categories.\n\
+The filenames should be reachable from either the current working\n\
+directory, or the directory specified by 'prefix' argument if given.\n\
+The identification strings will be used in the classification output.");
 #else
-"The filenames should be reachable from the current working directory.\n"
+PyDoc_STRVAR(libTextCat_init__doc__,
+"TextCat(conffile) -- Initialize the text classifier.\n\
+The textfile conffile should contain a list\n\
+of fingerprint filenames and identification strings for the categories.\n\
+The filenames should be reachable from the current working directory.\n\
+The identification strings will be used in the classification output.");
 #endif
-"The identification strings will be used in the classification output.");
-
 static int
 libTextCat_init(libTextCatObject *self, PyObject *args)
 {
