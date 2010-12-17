@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-import libtextcat, unittest
+import textcat, unittest
 
 class TestTextCat(unittest.TestCase):
     def setUp(self):
-        self.classifier = libtextcat.TextCat("/usr/share/libtextcat/fpdb.conf", "/usr/share/libtextcat")
+        self.classifier = textcat.TextCat("/usr/share/libtextcat/fpdb.conf", "/usr/share/libtextcat")
 
     def check_result(self, text, languages):
         # self.classifier.classify returns a list of the languages
@@ -16,11 +16,11 @@ class TestTextCat(unittest.TestCase):
         """, ['en--utf8'])
 
     def test_too_short(self):
-        self.assertRaises(libtextcat.ShortException,
+        self.assertRaises(textcat.ShortException,
                 self.classifier.classify, 'Short')
 
     def test_unknown(self):
-        self.assertRaises(libtextcat.UnknownException,
+        self.assertRaises(textcat.UnknownException,
                 self.classifier.classify,
         """asdfasdfsafdasdf8uasdf89as7dfasfja89sdf7as89df7as9
         8df7ausf98masdfasdfafasklfjxajamsdfj""")

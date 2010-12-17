@@ -26,7 +26,7 @@ if get_default_compiler() in ('cygwin', 'emx', 'mingw32', 'unix'):
     warnflags = ['-Wall', '-Wextra']
     compile_args.extend(warnflags)
 library = ['textcat']
-extens=[Extension('libtextcat', c_files, extra_compile_args=compile_args, libraries=library, define_macros=version_define)]
+extens=[Extension('textcat', c_files, extra_compile_args=compile_args, libraries=library, define_macros=version_define)]
 
 setup(
     name = "pylibtextcat",

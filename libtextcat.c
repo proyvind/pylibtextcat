@@ -20,7 +20,7 @@ static PyObject	*shortException = NULL,
 		*unknownException = NULL;
 
 static const char __author__[] =
-"The libtextcat python module was written by:\n\
+"The textcat python module was written by:\n\
 \n\
     Per Øyvind Karlsen <peroyvind@mandriva.org>\n\
 ";
@@ -190,7 +190,7 @@ static PyTypeObject
 libTextCat_Type = {
 	PyObject_HEAD_INIT(NULL)
 	0,						/*ob_size*/
-	"libtextcat.TextCat",				/*tp_name*/
+	"textcat.TextCat",				/*tp_name*/
 	sizeof(libTextCatObject),			/*tp_basicsize*/
 	0,						/*tp_itemsize*/
 	(destructor)libTextCat_dealloc,			/*tp_dealloc*/
@@ -238,23 +238,23 @@ libTextCat_Type = {
 };
 
 static PyMethodDef
-libtextcat_methods[] = {
+textcat_methods[] = {
 	{0, 0, 0, 0}
 };
 
-PyDoc_STRVAR(libtextcat_module_documentation,
+PyDoc_STRVAR(textcat_module_documentation,
 "The python libTextCat module provides a interface for the libTextCat\n\
 library.");
 
 /* declare function before defining it to avoid compile warnings */
 PyMODINIT_FUNC
-initlibtextcat(void)
+inittextcat(void)
 {
     PyObject *m;
     if (PyType_Ready(&libTextCat_Type) < 0)
  	    return;
-    m = Py_InitModule3("libtextcat", libtextcat_methods,
-		       libtextcat_module_documentation);
+    m = Py_InitModule3("textcat", textcat_methods,
+		       textcat_module_documentation);
     if (m == NULL)
 		return;
     shortException = PyErr_NewException("TextCat.ShortException", NULL, NULL);
