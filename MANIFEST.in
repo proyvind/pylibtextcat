@@ -1,2 +1,2 @@
-include MANIFEST.in ChangeLog COPYING setup.cfg
+include MANIFEST.in ChangeLog COPYING NEWS setup.cfg
 
