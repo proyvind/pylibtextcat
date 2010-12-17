@@ -8,6 +8,8 @@
 #include <libtextcat/constants.h>
 #ifdef _UTF8_
 #include <libtextcat/utf8misc.h>
+#else
+#define utfstrlen(s) strlen(s)
 #endif
 
 typedef struct
