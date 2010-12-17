@@ -49,5 +49,3 @@ setup(
     ext_modules = extens,
     test_suite = 'tests',    
 )
-
-sys.exit(0)
