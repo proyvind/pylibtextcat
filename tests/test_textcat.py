@@ -3,7 +3,7 @@ import libtextcat, unittest
 
 class TestTextCat(unittest.TestCase):
     def setUp(self):
-        self.classifier = libtextcat.TextCat("langclass/conf.txt", "langclass")
+        self.classifier = libtextcat.TextCat("/usr/share/libtextcat/fpdb.conf", "/usr/share/libtextcat")
 
     def check_result(self, text, languages):
         # self.classifier.classify returns a list of the languages
@@ -13,7 +13,7 @@ class TestTextCat(unittest.TestCase):
     def test_classify_english(self):
         self.check_result("""
         This text is supposed to be identified as english
-        """, ['english'])
+        """, ['en--utf8'])
 
     def test_too_short(self):
         self.assertRaises(libtextcat.ShortException,
@@ -29,7 +29,7 @@ class TestTextCat(unittest.TestCase):
         # Too short to be determine just one.
         self.check_result("""
         Dette er ganske så norsk, men også litt dansk.
-        """, ['norwegian', 'danish'])
+        """, ['nb--utf8', 'da--utf8'])
 
     def test_classify_norwegian(self):
         self.check_result(""" Tradisjonelt har en annen
@@ -44,7 +44,7 @@ class TestTextCat(unittest.TestCase):
         noen av skillene mellom vest- og østskandinavisk tvers igjennom det
         norske språkområdet, og videre har bokmål mange østnordiske trekk på
         grunn av sitt nære slektskap med dansk.
-        """, ['norwegian'])
+        """, ['nb--utf8'])
 
     def test_classify_german(self):
         self.check_result(""" Die deutsche Sprache (deutsch)
@@ -58,7 +58,7 @@ class TestTextCat(unittest.TestCase):
         auf der Grundlage hochdeutscher Mundarten entstanden ist und neben
         einfach Deutsch auch als Hochdeutsch und Standarddeutsch, als
         Schriftdeutsch oder als deutsche Literatursprache bezeichnet wird.
-        """, ['german'])
+        """, ['de--utf8'])
 
 if __name__ == '__main__':
         unittest.main()

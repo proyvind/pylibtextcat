@@ -6,6 +6,9 @@
 
 #include <libtextcat/textcat.h>
 #include <libtextcat/constants.h>
+#ifdef _UTF8_
+#include <libtextcat/utf8misc.h>
+#endif
 
 typedef struct
 {
@@ -77,20 +80,47 @@ process can be specified by the optional 'size' argument");
 static PyObject*
 libTextCat_classify(libTextCatObject *self, PyObject *args)
 {
-	Py_ssize_t size;
-	const char *buffer;
+	Py_ssize_t size = 0;
+	char *buffer = NULL;
 	char *classified, *language;
 	PyObject *languages = NULL;
+#ifdef _UTF8_
+	char *ascii = NULL;
+	PyObject *input = NULL,
+		 *unicode = NULL,
+		 *rawUnicode = NULL;
 
-	if(!PyArg_ParseTuple(args, "s#|i", &buffer, &size, &size))
+	if(!PyArg_ParseTuple(args, "O|i", &input, &size))
 		return NULL;
-	if(strlen(buffer) < (size_t)size){
+
+	if(PyUnicode_Check(input)) {
+	    rawUnicode = PyUnicode_AsRawUnicodeEscapeString(input);
+	    buffer = PyString_AsString(rawUnicode);
+	    if(!size)
+		size = utfstrlen(buffer);
+	} else if(PyString_Check(input)) {
+	    ascii = PyString_AsString(input);
+	    unicode = PyUnicode_FromString(ascii);
+	    rawUnicode = PyUnicode_AsRawUnicodeEscapeString(unicode);
+	    buffer = PyString_AsString(rawUnicode);
+	    if(!size)
+		size = utfstrlen(buffer);
+	} else {
+	    PyErr_SetString(PyExc_TypeError, "Buffer needs to be either of type string/bytes or unicode");
+	    goto error;
+	}
+#else
+       if(!PyArg_ParseTuple(args, "s#|i", &buffer, &size, &size))
+	       return NULL;
+#endif
+
+	if((Py_ssize_t)utfstrlen(buffer) < size){
 		PyErr_WarnEx(PyExc_Warning,
 				"specified buffer size is larger than the "
 				"actual buffer, processing the full buffer in "
 				"stead...", 1);
 		PyErr_Print();
-		size = strlen(buffer);
+		size = utfstrlen(buffer);
 	}
 
 	classified = textcat_Classify(self->handle, buffer, size);
@@ -106,14 +136,25 @@ libTextCat_classify(libTextCatObject *self, PyObject *args)
 
 	languages = PyList_New(0);
 	while((language = strtok_r(classified, "[", &classified)) != NULL){
-		if(PyList_Append(languages, PyString_FromStringAndSize(language, strlen(language)-1)) < 0)
+		PyObject *lang = PyString_FromStringAndSize(language, strlen(language)-1);
+		Py_INCREF(lang);
+		if(PyList_Append(languages, lang) < 0)
 			goto error;
 	}
-	return languages;
+	Py_INCREF(languages);
+	goto end;
 
  error:
 	Py_XDECREF(languages);
-	return NULL;	
+ end:
+#ifdef _UTF8_
+	Py_XDECREF(rawUnicode);
+	Py_XDECREF(unicode);
+	Py_XDECREF(ascii);
+	Py_XDECREF(buffer);
+#endif
+
+	return languages;
 
 }
 
