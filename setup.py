@@ -34,7 +34,7 @@ setup(
     description = descr,
     author = "Per Øyvind Karlsen",
     author_email = "peroyvind@mandriva.org",
-    url = "http://proyvind.net",
+    url = "http://launchpad.net/pylibtextcat",
     license = 'BSD',
     long_description = long_descr,
     platforms = sys.platform,
