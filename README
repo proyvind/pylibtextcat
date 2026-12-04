@@ -1,8 +1,11 @@
-This piece of software was initially written on the 17th of June 2008 by:
-Per Øyvind Karlsen <peroyvind@mandriva.org>.
+Per Øyvind Karlsen <peroyvind@mandriva.org> wrote the first version of
+pylibtextcat on 17 June 2008 at the request of Alex Brasetvik (AlexB in
+#linux.no on EFnet). The pure-Python implementation of TextCat that Alex
+used was too slow for his work, so he asked for a Python C extension that
+called libtextcat directly.
 
-It was written on request by Alex Brasetvik, which also contributed the
-regression test suite.
+Per Øyvind remembers Alex thanking him for the dramatic speedup he saw
+in his work. Alex also contributed the original regression test suite.
 
 Building the Python 3 binding
 -----------------------------
