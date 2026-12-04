@@ -1,4 +1,4 @@
-Per Øyvind Karlsen <peroyvind@mandriva.org> wrote the first version of
+Per Øyvind Karlsen <proyvind@moondrake.org> wrote the first version of
 pylibtextcat on 17 June 2008 at the request of Alex Brasetvik (AlexB in
 #linux.no on EFnet). The pure-Python implementation of TextCat that Alex
 used was too slow for his work, so he asked for a Python C extension that

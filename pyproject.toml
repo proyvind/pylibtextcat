@@ -7,7 +7,7 @@ name = "pylibtextcat"
 version = "0.3.0"
 description = "Python bindings for libexttextcat language identification"
 requires-python = ">=3.10"
-authors = [{name = "Per Øyvind Karlsen"}]
+authors = [{name = "Per Øyvind Karlsen", email = "proyvind@moondrake.org"}]
 license-files = ["COPYING"]
 
 [project.urls]
