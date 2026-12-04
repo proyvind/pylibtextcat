@@ -3,15 +3,18 @@ on: [push, pull_request]
 jobs:
   test:
     runs-on: ubuntu-24.04
+    container: ubuntu:26.04
     strategy:
       matrix:
         python: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
     steps:
+      - run: apt-get update -qq && apt-get install -y build-essential pkg-config curl ca-certificates xz-utils git
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
-      - run: sudo apt-get update -qq && sudo apt-get install -y clang-19
+      - uses: astral-sh/setup-uv@v7
+      - name: Prepare Python
+        run: |
+          uv venv --python ${{ matrix.python }} --seed "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - name: Build libexttextcat
         working-directory: ${{ runner.temp }}
         run: |
@@ -20,10 +23,11 @@ jobs:
           tar xf libexttextcat-3.4.9.tar.xz
           cd libexttextcat-3.4.9
           ./configure --prefix="$RUNNER_TEMP/exttextcat"
-          make -j2 install
+          make -j2
+          make install
       - name: Install wheel and run tests
         env:
-          CC: clang-19
+          CC: gcc
           PKG_CONFIG_PATH: ${{ runner.temp }}/exttextcat/lib/pkgconfig
           LD_LIBRARY_PATH: ${{ runner.temp }}/exttextcat/lib
           TEXTCAT_DATA: ${{ runner.temp }}/exttextcat/share/libexttextcat
