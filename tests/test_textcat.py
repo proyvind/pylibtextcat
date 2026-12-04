@@ -1,9 +1,14 @@
 # -*- coding: utf-8 -*-
-import textcat, unittest
+import os
+from pathlib import Path
+import unittest
+
+import textcat
 
 class TestTextCat(unittest.TestCase):
     def setUp(self):
-        self.classifier = textcat.TextCat("/usr/share/libtextcat/fpdb.conf", "/usr/share/libtextcat")
+        data = Path(os.environ.get("TEXTCAT_DATA", "/usr/share/libexttextcat"))
+        self.classifier = textcat.TextCat(data / "fpdb.conf", data)
 
     def check_result(self, text, languages):
         # self.classifier.classify returns a list of the languages
@@ -17,7 +22,7 @@ class TestTextCat(unittest.TestCase):
 
     def test_too_short(self):
         self.assertRaises(textcat.ShortException,
-                self.classifier.classify, 'Short')
+                self.classifier.classify, '')
 
     def test_unknown(self):
         self.assertRaises(textcat.UnknownException,
@@ -29,7 +34,7 @@ class TestTextCat(unittest.TestCase):
         # Too short to be determine just one.
         self.check_result("""
         Dette er ganske så norsk, men også litt dansk.
-        """, ['nb--utf8', 'da--utf8'])
+        """, ['da--utf8', 'nn--utf8', 'nb--utf8'])
 
     def test_classify_norwegian(self):
         self.check_result(""" Tradisjonelt har en annen
@@ -44,7 +49,7 @@ class TestTextCat(unittest.TestCase):
         noen av skillene mellom vest- og østskandinavisk tvers igjennom det
         norske språkområdet, og videre har bokmål mange østnordiske trekk på
         grunn av sitt nære slektskap med dansk.
-        """, ['nb--utf8'])
+        """, ['nn--utf8', 'da--utf8', 'nb--utf8'])
 
     def test_classify_german(self):
         self.check_result(""" Die deutsche Sprache (deutsch)

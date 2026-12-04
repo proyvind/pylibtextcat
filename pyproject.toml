@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pylibtextcat"
+version = "0.3.0"
+description = "Python bindings for libexttextcat language identification"
+requires-python = ">=3.10"
+authors = [{name = "Per Øyvind Karlsen"}]
+license-files = ["COPYING"]
+
+[project.urls]
+Repository = "https://github.com/proyvind/pylibtextcat"
+
+[tool.setuptools]
+py-modules = ["textcat"]

@@ -3,3 +3,38 @@ Per Øyvind Karlsen <peroyvind@mandriva.org>.
 
 It was written on request by Alex Brasetvik, which also contributed the
 regression test suite.
+
+Building the Python 3 binding
+-----------------------------
+Install CPython 3.10 or newer, its development headers, pkg-config,
+a GNU C23 compiler (e.g. GCC 15) and libexttextcat >= 3.4.9 with
+development headers and fingerprint data. Run "python -m pip install .".
+For a non-system prefix, configure PKG_CONFIG_PATH at build time and
+the dynamic loader search path at run time.
+
+    from pathlib import Path
+    from textcat import TextCat
+
+    data = Path("/usr/share/libexttextcat")
+    classifier = TextCat(data / "fpdb.conf", data)
+    print(classifier.classify("English is spoken in many countries around the world."))
+    print(classifier.languages)
+
+classify accepts str or bytes and returns fingerprint names in library
+order. Results depend on the fingerprint database. The optional size
+limits the UTF-8 byte count. ShortException and UnknownException report
+insufficient input and an unrecognized language, respectively.
+
+Run "python -m unittest" after installation. Set TEXTCAT_DATA to the
+directory containing fpdb.conf and the installed fingerprint files.
+
+Repository history
+------------------
+The first 35 revisions come from Per Øyvind Karlsen's original Launchpad
+Bazaar branch, lp:pylibtextcat (~proyvind/pylibtextcat/trunk). The
+launchpad-trunk branch points to its final revision. Each imported commit
+has a Git note containing its Bazaar revision ID, original author and
+committer, timestamp, parent IDs, and revision properties.
+
+    git fetch origin refs/notes/bzr:refs/notes/bzr
+    git log --notes=bzr origin/launchpad-trunk
