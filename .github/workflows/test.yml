@@ -9,8 +9,8 @@ jobs:
         python: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
     steps:
       - run: apt-get update -qq && apt-get install -y build-essential pkg-config curl ca-certificates xz-utils git
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Prepare Python
         run: |
           uv venv --python ${{ matrix.python }} --seed "$RUNNER_TEMP/venv"
