@@ -1,0 +1,17 @@
+{
+  "source": "http://bazaar.launchpad.net/~proyvind/pylibtextcat/trunk/",
+  "revno": 17,
+  "revision_id": "peroyvind@localhost-20080617230510-cbisdetk81m6921k",
+  "parent_ids": [
+    "peroyvind@localhost-20080617230432-q9j9h6yxhypmz3wg"
+  ],
+  "original_authors": [
+    "Per Øyvind Karlsen <peroyvind@localhost>"
+  ],
+  "original_committer": "Per Øyvind Karlsen <peroyvind@localhost>",
+  "timestamp": 1213743910.464,
+  "timezone_seconds": 7200,
+  "properties": {
+    "branch-nick": "pylibtextcat"
+  }
+}

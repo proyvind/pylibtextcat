@@ -1,0 +1,17 @@
+{
+  "source": "http://bazaar.launchpad.net/~proyvind/pylibtextcat/trunk/",
+  "revno": 27,
+  "revision_id": "peroyvind@mandriva.org-20101216182217-vtr1lf2k0hchzsch",
+  "parent_ids": [
+    "peroyvind@mandriva.org-20101216180058-3bwa1tbr4736p6sp"
+  ],
+  "original_authors": [
+    "Per &#216;yvind Karlsen <peroyvind@mandriva.org>"
+  ],
+  "original_committer": "Per &#216;yvind Karlsen <peroyvind@mandriva.org>",
+  "timestamp": 1292523737.555,
+  "timezone_seconds": 3600,
+  "properties": {
+    "branch-nick": "pylibtextcat"
+  }
+}
