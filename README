@@ -63,6 +63,39 @@ training, for example text.encode("latin-1") for a Latin-1 profile.
 Python str input always uses UTF-8. Set utf8_aware=True for the supplied
 profiles.
 
+Training custom language profiles
+--------------------------------
+create_fingerprint trains a profile from one representative corpus and
+returns bytes in the .lm format used by libexttextcat. Training calls the
+library directly, releases the GIL and works without a profile database.
+This example reads two UTF-8 training files and classifies a new sentence.
+
+    from pathlib import Path
+    from textcat import TextCat, create_fingerprint
+
+    profiles = Path("profiles")
+    profiles.mkdir(exist_ok=True)
+    for label in ("nb", "en"):
+        corpus = (Path("training") / f"{label}.txt").read_bytes()
+        (profiles / f"{label}.lm").write_bytes(create_fingerprint(corpus))
+
+    config = profiles / "fpdb.conf"
+    config.write_text("nb.lm nb\nen.lm en\n", encoding="utf-8")
+    classifier = TextCat(config, profiles)
+    print(classifier.classify_ranked("På stasjonen venter barna på toget."))
+
+max_ngrams selects how many ranked entries to keep, from 1 to the
+database limit of 400. The default keeps up to 400. min_document_size
+sets a minimum in bytes. ShortException reports insufficient input.
+Embedded NUL characters raise ValueError because the native text
+algorithm stops at the first NUL. For byte-based training pass
+utf8_aware=False and raw bytes in the corpus encoding, and use the
+same setting when constructing TextCat.
+
+Evaluate profiles with held-out texts. libexttextcat 3.4.9 applies a
+strict distance cutoff and can return UnknownException when the input
+exactly reproduces a training fingerprint.
+
 Classifying multiple documents
 ------------------------------
 classify_many consumes an iterable of str or bytes once, reuses a native

@@ -1,7 +1,18 @@
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
+#ifdef HAVE_UNISTD_H
+#include <unistd.h>
+#endif
 #include <constants.h>
+#include <fingerprint.h>
 #include <textcat.h>
+
+#if defined(_POSIX_VERSION) && _POSIX_VERSION >= 200809L
+#define TEXTCAT_HAVE_FMEMOPEN 1
+#endif
 
 static constexpr char capsule_name[] = "textcat.classifier";
 
@@ -199,6 +210,91 @@ static const char *document_bytes(PyObject *document, Py_ssize_t *length, Py_ssi
     return nullptr;
 }
 
+// fp_Print writes ranked n-grams to a FILE. The longest possible profile
+// fits in a fixed buffer, including a newline per entry and a trailing NUL.
+static int render_fingerprint(void *model, char *output, size_t capacity, long *length)
+{
+#ifdef TEXTCAT_HAVE_FMEMOPEN
+    FILE *stream = fmemopen(output, capacity, "w");
+#else
+    FILE *stream = tmpfile();
+#endif
+    if (!stream)
+        return errno ? errno : EIO;
+
+    int error = 0;
+    errno = 0;
+    fp_Print(model, stream);
+    *length = ftell(stream);
+    if (*length <= 0 || ferror(stream) || fflush(stream) == EOF)
+        error = errno ? errno : EIO;
+    else if ((size_t)*length >= capacity)
+        error = EOVERFLOW;
+#ifndef TEXTCAT_HAVE_FMEMOPEN
+    else if (fseek(stream, 0, SEEK_SET) ||
+             fread(output, 1, (size_t)*length, stream) != (size_t)*length)
+        error = errno ? errno : EIO;
+#endif
+    if (fclose(stream) != 0 && !error)
+        error = errno ? errno : EIO;
+    return error;
+}
+
+static PyObject *create_fingerprint([[maybe_unused]] PyObject *module, PyObject *args)
+{
+    PyObject *document, *utf8;
+    int max_ngrams, minimum;
+    if (!PyArg_ParseTuple(args, "OiiO!:create_fingerprint", &document, &max_ngrams,
+                          &minimum, &PyBool_Type, &utf8))
+        return nullptr;
+    if (max_ngrams < 1 || max_ngrams > MAXNGRAMS) {
+        PyErr_Format(PyExc_ValueError, "max_ngrams must be between 1 and %d", MAXNGRAMS);
+        return nullptr;
+    }
+    if (minimum < 1) {
+        PyErr_SetString(PyExc_ValueError, "min_document_size must be positive");
+        return nullptr;
+    }
+    Py_ssize_t length;
+    const char *data = document_bytes(document, &length, -1);
+    if (!data)
+        return nullptr;
+    if (memchr(data, '\0', (size_t)length)) {
+        PyErr_SetString(PyExc_ValueError, "training text contains an embedded NUL");
+        return nullptr;
+    }
+    if (length < minimum)
+        return PyLong_FromLong(TEXTCAT_RESULT_SHORT);
+    void *model = fp_Init(nullptr);
+    if (!model)
+        return PyErr_NoMemory();
+
+    char output[MAXNGRAMS * (MAXNGRAMSIZE + 1) + 1];
+    long written = 0;
+    int created, error;
+    int utf8_mode = utf8 == Py_True ? TC_TRUE : TC_FALSE;
+    Py_BEGIN_ALLOW_THREADS
+    fp_SetProperty(model, TCPROP_UTF8AWARE, utf8_mode);
+    fp_SetProperty(model, TCPROP_MINIMUM_DOCUMENT_SIZE, minimum);
+    errno = 0;
+    created = fp_Create(model, data, (size_t)length, (uint4)max_ngrams);
+    if (created)
+        error = render_fingerprint(model, output, sizeof(output), &written);
+    else
+        error = errno == ENOMEM ? ENOMEM : 0;
+    fp_Done(model);
+    Py_END_ALLOW_THREADS
+    if (error == ENOMEM)
+        return PyErr_NoMemory();
+    if (error) {
+        errno = error;
+        return PyErr_SetFromErrno(PyExc_OSError);
+    }
+    if (!created)
+        return PyLong_FromLong(TEXTCAT_RESULT_SHORT);
+    return PyBytes_FromStringAndSize(output, written);
+}
+
 static int classify_document(Classifier *classifier, const char *data, Py_ssize_t length,
                              candidate_t *candidates)
 {
@@ -319,6 +415,7 @@ static PyMethodDef methods[] = {
     {"set_enabled_mask", set_enabled_mask, METH_VARARGS, "Replace the active fingerprint flags."},
     {"minimum_size", minimum_size, METH_VARARGS, "Read or set the minimum document size."},
     {"utf8_aware", utf8_aware, METH_VARARGS, "Read or set UTF-8-aware n-gram counting."},
+    {"create_fingerprint", create_fingerprint, METH_VARARGS, "Train and serialize a language profile."},
     {"classify", classify, METH_VARARGS, "Classify a single document."},
     {"classify_many", classify_many, METH_VARARGS, "Classify an iterable using one candidate buffer."},
     {}
@@ -327,6 +424,8 @@ static PyMethodDef methods[] = {
 static int initialize(PyObject *module)
 {
     if (PyModule_AddIntConstant(module, "SHORT", TEXTCAT_RESULT_SHORT) < 0 ||
+        PyModule_AddIntConstant(module, "MAX_NGRAMS", MAXNGRAMS) < 0 ||
+        PyModule_AddIntConstant(module, "MIN_DOCUMENT_SIZE", MINDOCSIZE) < 0 ||
         PyModule_AddStringConstant(module, "version", textcat_Version()) < 0)
         return -1;
     return 0;

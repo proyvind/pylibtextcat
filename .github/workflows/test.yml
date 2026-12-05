@@ -31,6 +31,7 @@ jobs:
           PKG_CONFIG_PATH: ${{ runner.temp }}/exttextcat/lib/pkgconfig
           LD_LIBRARY_PATH: ${{ runner.temp }}/exttextcat/lib
           TEXTCAT_DATA: ${{ runner.temp }}/exttextcat/share/libexttextcat
+          TEXTCAT_CREATEFP: ${{ runner.temp }}/exttextcat/bin/createfp
         run: |
           python -m pip install build
           python -m build

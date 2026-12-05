@@ -39,6 +39,19 @@ def _checked(result):
     return result
 
 
+def create_fingerprint(text: str | bytes, *, max_ngrams: int = _textcat.MAX_NGRAMS,
+                       min_document_size: int = _textcat.MIN_DOCUMENT_SIZE,
+                       utf8_aware: bool = True) -> bytes:
+    """Train a libexttextcat .lm profile and return its ranked n-grams as bytes.
+
+    Supply representative text in the encoding used for classification.
+    Python strings use UTF-8. Set utf8_aware=False for byte-based profiles.
+    ShortException signals insufficient input for min_document_size.
+    """
+    return _checked(_textcat.create_fingerprint(text, max_ngrams, min_document_size,
+                                                utf8_aware))
+
+
 def _select_languages(handle, selection):
     names = _textcat.languages(handle)
     if selection is None:
@@ -109,7 +122,7 @@ class TextCat:
         _textcat.utf8_aware(self._handle, enabled)
 
     def classify(self, buffer, size=0):
-        """Return candidate names. Size is a UTF-8 byte limit, with zero meaning all."""
+        """Return candidate names. Size is a byte limit, with zero meaning all."""
         return _checked(_textcat.classify(self._handle, buffer, size, False))
 
     def classify_ranked(self, buffer, size=0):
