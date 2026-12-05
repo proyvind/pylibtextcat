@@ -1,4 +1,4 @@
-Version 1.0.0rc1 - 5 December 2026
+Version 1.0.0 - 5 December 2026
 
 - Install the Python 3 distribution as pylibtextcat3. Applications continue
   to import textcat. The Fedora binary package is python3-pylibtextcat3.

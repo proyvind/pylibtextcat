@@ -1,5 +1,4 @@
 %global base_version 1.0.0
-%global prerelease rc1
 %global pypi_version %{base_version}%{?prerelease}
 Name:           python-pylibtextcat3
 Version:        %{base_version}%{?prerelease:~%{prerelease}}
