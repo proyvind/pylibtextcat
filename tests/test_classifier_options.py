@@ -98,6 +98,38 @@ class ProfileTests(unittest.TestCase):
         with self.assertRaises(UnknownException):
             cat.classify_ranked(NOISE)
 
+    def test_utf8_and_byte_profiles(self):
+        with TemporaryDirectory() as directory:
+            data = Path(directory)
+            text = "é" * 60
+            raw = text.encode("utf-8")
+            sizes = range(1, 6)
+            profiles = {
+                "characters": [("é" * n).encode("utf-8") for n in sizes],
+                "utf8-bytes": [raw[start:start + n] for n in sizes for start in (0, 1)],
+                "latin1-bytes": [bytes([0xe9]) * n for n in sizes],
+            }
+            for name, grams in profiles.items():
+                (data / f"{name}.lm").write_bytes(b"\n".join(grams) + b"\n")
+            config = data / "test.conf"
+            config.write_text("".join(f"{name}.lm {name}\n" for name in profiles),
+                              encoding="ascii")
+            cat = TextCat(config, data)
+            self.assertIs(cat.utf8_aware, True)
+            self.assertEqual(cat.classify(text)[0], "characters")
+            cat.utf8_aware = False
+            self.assertIs(cat.utf8_aware, False)
+            results = cat.classify_many([raw, text.encode("latin-1")])
+            self.assertEqual([matches[0] for matches in results],
+                             ["utf8-bytes", "latin1-bytes"])
+            self.assertEqual(TextCat(config, data, utf8_aware=False).classify(raw), results[0])
+            for value in (None, 1, "false"):
+                with self.subTest(value=value), self.assertRaises(TypeError):
+                    cat.utf8_aware = value
+            self.assertIs(cat.utf8_aware, False)
+            cat.utf8_aware = True
+            self.assertEqual(cat.classify_ranked(raw)[0][0], "characters")
+
     def test_concurrent_readers_and_selection(self):
         first, second = ["en--utf8"], ["nb--utf8"]
         cat = classifier(enabled_languages=first)

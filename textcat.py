@@ -62,13 +62,15 @@ class TextCat:
     """Load a configuration and its fingerprints, optionally restricting the search."""
 
     def __init__(self, conffile, prefix=None, *, enabled_languages=None,
-                 min_document_size=None):
+                 min_document_size=None, utf8_aware=True):
         directory = os.fsencode(prefix) if prefix is not None else b""
         if directory and not directory.endswith(b"/"):
             directory += b"/"
         handle = _textcat.open(os.fsencode(conffile), directory)
         if min_document_size is not None:
             _textcat.minimum_size(handle, min_document_size)
+        if utf8_aware is not True:
+            _textcat.utf8_aware(handle, utf8_aware)
         if enabled_languages is not None:
             _select_languages(handle, enabled_languages)
         self._handle = handle
@@ -96,6 +98,15 @@ class TextCat:
     @min_document_size.setter
     def min_document_size(self, size):
         _textcat.minimum_size(self._handle, size)
+
+    @property
+    def utf8_aware(self):
+        """Count n-grams in UTF-8 characters (True) or in raw bytes (False)."""
+        return _textcat.utf8_aware(self._handle)
+
+    @utf8_aware.setter
+    def utf8_aware(self, enabled):
+        _textcat.utf8_aware(self._handle, enabled)
 
     def classify(self, buffer, size=0):
         """Return candidate names. Size is a UTF-8 byte limit, with zero meaning all."""

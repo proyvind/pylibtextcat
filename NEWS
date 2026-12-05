@@ -3,6 +3,7 @@ Version 0.4.0 - development
 - Select active profiles at construction or through enabled_languages.
 - Return native fingerprint distances with classify_ranked.
 - Configure the minimum document size in bytes without reopening the database.
+- Support profiles trained on raw bytes with the utf8_aware setting.
 - Classify iterables in one native loop with classify_many, including ranked
   results and an option to return per-document classification errors.
 - Read Python strings through their UTF-8 view and release the GIL during

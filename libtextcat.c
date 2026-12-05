@@ -9,6 +9,7 @@ typedef struct {
     void *db;
     PyThread_type_lock lock;
     int min_document_size;
+    int utf8_aware;
 } Classifier;
 
 static void destroy_classifier(Classifier *classifier)
@@ -46,6 +47,7 @@ static PyObject *open_classifier([[maybe_unused]] PyObject *module, PyObject *ar
     }
     classifier->db = db;
     classifier->min_document_size = MINDOCSIZE;
+    classifier->utf8_aware = TC_TRUE;
     classifier->lock = PyThread_allocate_lock();
     if (!classifier->lock) {
         destroy_classifier(classifier);
@@ -127,6 +129,29 @@ static PyObject *set_enabled_mask([[maybe_unused]] PyObject *module, PyObject *a
     Py_RETURN_NONE;
 }
 
+// libexttextcat supplies setters only. Publish each value under the same lock
+// as classification, after the native setter succeeds.
+static int classifier_property(Classifier *classifier, textcat_Property property,
+                               int *current, bool update, int value)
+{
+    int status = 0;
+    Py_BEGIN_ALLOW_THREADS
+    PyThread_acquire_lock(classifier->lock, WAIT_LOCK);
+    if (update) {
+        status = textcat_SetProperty(classifier->db, property, value);
+        if (status == 0)
+            *current = value;
+    }
+    value = *current;
+    PyThread_release_lock(classifier->lock);
+    Py_END_ALLOW_THREADS
+    if (status != 0) {
+        PyErr_SetString(PyExc_ValueError, "libexttextcat rejected the classifier setting");
+        return -1;
+    }
+    return value;
+}
+
 static PyObject *minimum_size([[maybe_unused]] PyObject *module, PyObject *args)
 {
     PyObject *capsule;
@@ -141,22 +166,22 @@ static PyObject *minimum_size([[maybe_unused]] PyObject *module, PyObject *args)
         PyErr_SetString(PyExc_ValueError, "min_document_size must be positive");
         return nullptr;
     }
-    int status = 0;
-    Py_BEGIN_ALLOW_THREADS
-    PyThread_acquire_lock(classifier->lock, WAIT_LOCK);
-    if (update) {
-        status = textcat_SetProperty(classifier->db, TCPROP_MINIMUM_DOCUMENT_SIZE, value);
-        if (status == 0)
-            classifier->min_document_size = value;
-    }
-    value = classifier->min_document_size;
-    PyThread_release_lock(classifier->lock);
-    Py_END_ALLOW_THREADS
-    if (status != 0) {
-        PyErr_SetString(PyExc_ValueError, "libexttextcat rejected min_document_size");
+    value = classifier_property(classifier, TCPROP_MINIMUM_DOCUMENT_SIZE,
+                                &classifier->min_document_size, update, value);
+    return value < 0 ? nullptr : PyLong_FromLong(value);
+}
+
+static PyObject *utf8_aware([[maybe_unused]] PyObject *module, PyObject *args)
+{
+    PyObject *capsule, *enabled = nullptr;
+    if (!PyArg_ParseTuple(args, "O|O!:utf8_aware", &capsule, &PyBool_Type, &enabled))
         return nullptr;
-    }
-    return PyLong_FromLong(value);
+    Classifier *classifier = PyCapsule_GetPointer(capsule, capsule_name);
+    if (!classifier)
+        return nullptr;
+    int value = classifier_property(classifier, TCPROP_UTF8AWARE, &classifier->utf8_aware,
+                                    enabled != nullptr, enabled == Py_True);
+    return value < 0 ? nullptr : PyBool_FromLong(value);
 }
 
 static const char *document_bytes(PyObject *document, Py_ssize_t *length, Py_ssize_t index)
@@ -293,6 +318,7 @@ static PyMethodDef methods[] = {
     {"enabled_mask", enabled_mask, METH_O, "Read the active fingerprint flags."},
     {"set_enabled_mask", set_enabled_mask, METH_VARARGS, "Replace the active fingerprint flags."},
     {"minimum_size", minimum_size, METH_VARARGS, "Read or set the minimum document size."},
+    {"utf8_aware", utf8_aware, METH_VARARGS, "Read or set UTF-8-aware n-gram counting."},
     {"classify", classify, METH_VARARGS, "Classify a single document."},
     {"classify_many", classify_many, METH_VARARGS, "Classify an iterable using one candidate buffer."},
     {}

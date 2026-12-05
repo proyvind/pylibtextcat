@@ -25,7 +25,7 @@ the dynamic loader search path at run time.
 
 classify accepts str or bytes and returns fingerprint names in library
 order. Results depend on the fingerprint database. The optional size
-limits the UTF-8 byte count. ShortException and UnknownException report
+limits the input byte count. ShortException and UnknownException report
 insufficient input and an unrecognized language, respectively.
 
 Selecting profiles and scoring matches
@@ -55,6 +55,13 @@ classifier checks it on the input and again while preparing the fingerprint.
                          enabled_languages=["en--utf8", "nb--utf8"],
                          min_document_size=40)
     classifier.min_document_size = 80
+
+The supplied profiles use UTF-8 characters to build n-grams. If you have
+custom profiles trained on bytes, pass utf8_aware=False to TextCat or
+set classifier.utf8_aware = False. Pass bytes in the encoding used for
+training, for example text.encode("latin-1") for a Latin-1 profile.
+Python str input always uses UTF-8. Set utf8_aware=True for the supplied
+profiles.
 
 Classifying multiple documents
 ------------------------------
