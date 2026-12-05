@@ -10,6 +10,10 @@
 #include <fingerprint.h>
 #include <textcat.h>
 
+#ifndef PYLIBTEXTCAT_DATADIR
+#define PYLIBTEXTCAT_DATADIR ""
+#endif
+
 #if defined(_POSIX_VERSION) && _POSIX_VERSION >= 200809L
 #define TEXTCAT_HAVE_FMEMOPEN 1
 #endif
@@ -21,6 +25,8 @@ typedef struct {
     PyThread_type_lock lock;
     int min_document_size;
     int utf8_aware;
+    uint4 profile_count;
+    bool lib_349;
 } Classifier;
 
 static void destroy_classifier(Classifier *classifier)
@@ -59,6 +65,8 @@ static PyObject *open_classifier([[maybe_unused]] PyObject *module, PyObject *ar
     classifier->db = db;
     classifier->min_document_size = MINDOCSIZE;
     classifier->utf8_aware = TC_TRUE;
+    classifier->profile_count = textcat_GetLanguageCount(db);
+    classifier->lib_349 = strcmp(textcat_Version(), "3.4.9") == 0;
     classifier->lock = PyThread_allocate_lock();
     if (!classifier->lock) {
         destroy_classifier(classifier);
@@ -210,6 +218,17 @@ static const char *document_bytes(PyObject *document, Py_ssize_t *length, Py_ssi
     return nullptr;
 }
 
+static bool valid_text(const char *data, Py_ssize_t length, Py_ssize_t index)
+{
+    if (!memchr(data, '\0', (size_t)length))
+        return true;
+    if (index < 0)
+        PyErr_SetString(PyExc_ValueError, "text contains an embedded NUL");
+    else
+        PyErr_Format(PyExc_ValueError, "buffers[%zd] contains an embedded NUL", index);
+    return false;
+}
+
 // fp_Print writes ranked n-grams to a FILE. The longest possible profile
 // fits in a fixed buffer, including a newline per entry and a trailing NUL.
 static int render_fingerprint(void *model, char *output, size_t capacity, long *length)
@@ -257,12 +276,8 @@ static PyObject *create_fingerprint([[maybe_unused]] PyObject *module, PyObject 
     }
     Py_ssize_t length;
     const char *data = document_bytes(document, &length, -1);
-    if (!data)
+    if (!data || !valid_text(data, length, -1))
         return nullptr;
-    if (memchr(data, '\0', (size_t)length)) {
-        PyErr_SetString(PyExc_ValueError, "training text contains an embedded NUL");
-        return nullptr;
-    }
     if (length < minimum)
         return PyLong_FromLong(TEXTCAT_RESULT_SHORT);
     void *model = fp_Init(nullptr);
@@ -295,6 +310,28 @@ static PyObject *create_fingerprint([[maybe_unused]] PyObject *module, PyObject 
     return PyBytes_FromStringAndSize(output, written);
 }
 
+// Stock 3.4.9 fills the caller's entire score array before applying its cutoff.
+// A rounded cutoff equal to the minimum rejects every candidate and leaves
+// that array in database order. Other library versions use their own verdict.
+static int recover_349_minimum(candidate_t *scores, uint4 size)
+{
+    int best = MAXSCORE;
+    for (uint4 i = 0; i < size; ++i)
+        if (scores[i].score < best)
+            best = scores[i].score;
+    if (best == MAXSCORE || (int)(best * THRESHOLDVALUE) != best)
+        return TEXTCAT_RESULT_UNKNOWN;
+    int matches = 0;
+    for (uint4 i = 0; i < size; ++i) {
+        if (scores[i].score != best)
+            continue;
+        if (matches == MAXCANDIDATES)
+            return TEXTCAT_RESULT_UNKNOWN;
+        scores[matches++] = scores[i];
+    }
+    return matches;
+}
+
 static int classify_document(Classifier *classifier, const char *data, Py_ssize_t length,
                              candidate_t *candidates)
 {
@@ -302,7 +339,12 @@ static int classify_document(Classifier *classifier, const char *data, Py_ssize_
     // A call owns its candidate buffer. The database is shared with the setters.
     Py_BEGIN_ALLOW_THREADS
     PyThread_acquire_lock(classifier->lock, WAIT_LOCK);
+    bool check_scores = classifier->lib_349 && classifier->profile_count != 0;
+    if (check_scores)
+        candidates[0].name = nullptr;  // 3.4.9 can return UNKNOWN before writing any score.
     count = textcat_ClassifyFull(classifier->db, data, (size_t)length, candidates);
+    if (count == TEXTCAT_RESULT_UNKNOWN && check_scores && candidates[0].name)
+        count = recover_349_minimum(candidates, classifier->profile_count);
     PyThread_release_lock(classifier->lock);
     Py_END_ALLOW_THREADS
     return count;
@@ -351,10 +393,13 @@ static PyObject *classify([[maybe_unused]] PyObject *module, PyObject *args)
             return nullptr;
         limit = length;
     }
+    Py_ssize_t used = limit ? limit : length;
+    if (!valid_text(data, used, -1))
+        return nullptr;
     auto candidates = textcat_GetClassifyFullOutput(classifier->db);
     if (!candidates)
         return PyErr_NoMemory();
-    int count = classify_document(classifier, data, limit ? limit : length, candidates);
+    int count = classify_document(classifier, data, used, candidates);
     auto result = count > 0 ? matches(candidates, count, ranked) : PyLong_FromLong(count);
     textcat_ReleaseClassifyFullOutput(classifier->db, candidates);
     return result;
@@ -388,7 +433,7 @@ static PyObject *classify_many([[maybe_unused]] PyObject *module, PyObject *args
         Py_ssize_t length;
         const char *data = document_bytes(document, &length, index);
         PyObject *item = nullptr;
-        if (data && PyErr_CheckSignals() == 0) {
+        if (data && valid_text(data, length, index) && PyErr_CheckSignals() == 0) {
             int count = classify_document(classifier, data, length, candidates);
             item = count > 0 ? matches(candidates, count, ranked)
                              : PyObject_CallFunction(failure, "in", count, index);
@@ -423,6 +468,13 @@ static PyMethodDef methods[] = {
 
 static int initialize(PyObject *module)
 {
+    auto datadir = PyUnicode_DecodeFSDefault(PYLIBTEXTCAT_DATADIR);
+    if (!datadir)
+        return -1;
+    int added = PyModule_AddObjectRef(module, "system_data", datadir);
+    Py_DECREF(datadir);
+    if (added < 0)
+        return -1;
     if (PyModule_AddIntConstant(module, "SHORT", TEXTCAT_RESULT_SHORT) < 0 ||
         PyModule_AddIntConstant(module, "MAX_NGRAMS", MAXNGRAMS) < 0 ||
         PyModule_AddIntConstant(module, "MIN_DOCUMENT_SIZE", MINDOCSIZE) < 0 ||

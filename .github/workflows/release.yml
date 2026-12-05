@@ -1,0 +1,137 @@
+name: Build and publish distributions
+on:
+  push:
+    branches: ['release/*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    uses: ./.github/workflows/test.yml
+  source:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      environment: ${{ steps.version.outputs.environment }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - id: version
+        shell: bash
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(rc[0-9]+)?$ ]]
+          [[ "$GITHUB_REF_NAME" == "release/$version" ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$version" == *rc* ]]; then destination=testpypi; else destination=pypi; fi
+          echo "environment=$destination" >> "$GITHUB_OUTPUT"
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/build"
+          "$RUNNER_TEMP/build/bin/pip" install build twine
+          "$RUNNER_TEMP/build/bin/python" -m build --sdist
+          "$RUNNER_TEMP/build/bin/twine" check --strict dist/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: source
+          path: dist/*.tar.gz
+          if-no-files-found: error
+  wheels:
+    needs: source
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: x86_64, runner: ubuntu-24.04}
+          - {arch: aarch64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    env:
+      ARCH: ${{ matrix.arch }}
+      VERSION: ${{ needs.source.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {name: source, path: sdist}
+      - name: Build the manylinux interpreter image
+        run: docker build --build-arg ARCH="$ARCH" -f ci/manylinux.Dockerfile -t pylibtextcat-toolchain .
+      - name: Build and repair all wheels from the release sdist
+        run: |
+          mkdir wheels
+          docker run --rm -v "$PWD:/project:ro" -v "$PWD/sdist:/sdist:ro" -v "$PWD/wheels:/wheels" pylibtextcat-toolchain bash /project/ci/wheels.sh build "$VERSION"
+          test "$(find wheels -name '*.whl' | wc -l)" -eq 9
+      - name: Install and exercise each wheel offline in a fresh container
+        run: docker run --rm --network none -v "$PWD:/project:ro" -v "$PWD/wheels:/wheels:ro" pylibtextcat-toolchain bash /project/ci/wheels.sh test "$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: wheels-${{ matrix.arch }}
+          path: wheels/*.whl
+          if-no-files-found: error
+  rpm:
+    needs: source
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.source.outputs.version }}
+      FEDORA: registry.fedoraproject.org/fedora:rawhide
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {name: source, path: sdist}
+      - name: Build RPMs against Fedora libexttextcat
+        run: |
+          mkdir rpms
+          docker run --rm -v "$PWD:/project:ro" -v "$PWD/sdist:/sdist:ro" -v "$PWD/rpms:/rpms" "$FEDORA" bash /project/ci/rpm.sh "$VERSION"
+      - name: Install the binary RPM in a fresh Fedora container
+        run: |
+          docker run --rm -e VERSION -v "$PWD/rpms:/rpms:ro" -v "$PWD/ci:/ci:ro" "$FEDORA" bash -ec 'dnf -y install /rpms/*.x86_64.rpm; rpm -q libexttextcat python3-pylibtextcat; python3 -I /ci/smoke.py "$VERSION"'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rpms
+          path: rpms/*.rpm
+          if-no-files-found: error
+  github:
+    needs: [source, verify, wheels, rpm]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.source.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {path: assets, merge-multiple: true}
+      - name: Publish the tested files and checksums
+        shell: bash
+        run: |
+          cd assets
+          test "$(find . -name '*.whl' | wc -l)" -eq 18
+          test "$(find . -name '*.rpm' | wc -l)" -eq 2
+          test -f "pylibtextcat-$VERSION.tar.gz"
+          sha256sum *.whl *.tar.gz *.rpm > SHA256SUMS
+          tag="v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            test "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" = "$GITHUB_SHA"
+            gh release download "$tag" --pattern SHA256SUMS --dir "$RUNNER_TEMP/existing"
+            cmp SHA256SUMS "$RUNNER_TEMP/existing/SHA256SUMS"
+          else
+            flags=()
+            if [[ "$VERSION" == *rc* ]]; then flags+=(--prerelease); fi
+            gh release create "$tag" --target "$GITHUB_SHA" --title "pylibtextcat $VERSION" --notes-file ../NEWS "${flags[@]}" *.whl *.tar.gz *.rpm SHA256SUMS
+          fi
+  index:
+    needs: [source, github]
+    runs-on: ubuntu-24.04
+    environment: ${{ needs.source.outputs.environment }}
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {name: source, path: dist}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {pattern: wheels-*, path: dist, merge-multiple: true}
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
+        with:
+          repository-url: ${{ needs.source.outputs.environment == 'testpypi' && 'https://test.pypi.org/legacy/' || 'https://upload.pypi.org/legacy/' }}
+          skip-existing: true

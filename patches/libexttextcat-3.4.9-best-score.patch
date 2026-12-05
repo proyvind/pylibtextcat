@@ -1,0 +1,13 @@
+diff --git a/src/textcat.c b/src/textcat.c
+--- a/src/textcat.c
++++ b/src/textcat.c
+@@ -423,6 +423,9 @@ extern int textcat_ClassifyFull(void *handle, const char *buffer, size_t size,
+         {
+             minscore = score;
+             threshold = (int)((double)score * THRESHOLDVALUE);
++            /* The exclusive cutoff must admit the best score, even zero. */
++            if (threshold == minscore)
++                ++threshold;
+         }
+     }
+ 

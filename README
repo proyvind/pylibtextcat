@@ -7,21 +7,37 @@ called libtextcat directly.
 Per Øyvind remembers Alex thanking him for the dramatic speedup he saw
 in his work. Alex also contributed the original regression test suite.
 
-Building the Python 3 binding
------------------------------
-Install CPython 3.10 or newer, its development headers, pkg-config,
-a GNU C23 compiler (e.g. GCC 15) and libexttextcat >= 3.4.9 with
-development headers and fingerprint data. Run "python -m pip install .".
-For a non-system prefix, configure PKG_CONFIG_PATH at build time and
-the dynamic loader search path at run time.
+Installing and using pylibtextcat
+--------------------------------
+Install with "python -m pip install pylibtextcat". The Linux manylinux
+wheels for x86-64 and AArch64 include libexttextcat and its standard
+language profiles. They support CPython 3.10 through 3.15 and the
+free-threaded builds of CPython 3.13 through 3.15.
 
-    from pathlib import Path
     from textcat import TextCat
 
-    data = Path("/usr/share/libexttextcat")
-    classifier = TextCat(data / "fpdb.conf", data)
+    classifier = TextCat.from_default()
     print(classifier.classify("English is spoken in many countries around the world."))
-    print(classifier.languages)
+
+TEXTCAT_DATA can name a directory containing fpdb.conf and its .lm files.
+An explicit override takes precedence and reports errors in that directory.
+With no override, from_default looks for the bundled profiles, then the
+libexttextcat pkg-config data directory and the usual share/libexttextcat
+directories. Constructor options work with from_default as well.
+
+For a source or RPM build, install CPython development headers, pkg-config,
+a compiler that accepts -std=gnu23 (e.g. GCC 14 or newer), libexttextcat
+>= 3.4.9 development files, and the distribution's profile database.
+Run "python -m pip install --no-binary pylibtextcat pylibtextcat". Set
+PKG_CONFIG_PATH and the runtime library search path for a custom prefix.
+The RPM spec is in packaging/pylibtextcat.spec. Wheel builds include the
+upstream license and credits alongside the profiles.
+
+To use a custom database, pass its configuration and directory explicitly.
+
+    from pathlib import Path
+    data = Path("/opt/my-profiles")
+    classifier = TextCat(data / "fpdb.conf", data)
 
 classify accepts str or bytes and returns fingerprint names in library
 order. Results depend on the fingerprint database. The optional size
@@ -92,9 +108,11 @@ algorithm stops at the first NUL. For byte-based training pass
 utf8_aware=False and raw bytes in the corpus encoding, and use the
 same setting when constructing TextCat.
 
-Evaluate profiles with held-out texts. libexttextcat 3.4.9 applies a
-strict distance cutoff and can return UnknownException when the input
-exactly reproduces a training fingerprint.
+An exact match has distance zero. The wheel includes an upstream patch
+for the exclusive cutoff in libexttextcat 3.4.9. Source builds linked
+to stock 3.4.9 recover its rejected minimum scores as well. When over
+five profiles meet the cutoff, libexttextcat reports an unknown input.
+Use held-out texts to measure recognition quality.
 
 Classifying multiple documents
 ------------------------------
@@ -122,6 +140,24 @@ Run "python -m unittest" after installation. Set TEXTCAT_DATA to the
 directory containing fpdb.conf and the installed fingerprint files. Run
 "python benchmarks/classify_many.py /path/to/langclass/ShortTexts" from
 the checkout to compare individual and batch calls on 50 text excerpts.
+
+Migrating from 0.2 to 1.0
+-------------------------
+The distribution is named pylibtextcat and the public import is textcat.
+Existing TextCat(conffile, prefix) and classify(text, size=0) calls carry
+over to Python 3. The names returned by classify are str. Use bytes for
+an already encoded document. Lengths and size limits are measured in
+bytes. Zero processes the full input. A negative size raises ValueError.
+An oversized limit warns and processes the full buffer. ShortException
+and UnknownException remain public. Embedded NUL raises ValueError in
+training and classification, including batch calls. A byte limit excludes
+data after the selected prefix from validation and classification.
+
+Ranked calls return (profile name, integer distance) pairs in increasing
+distance order. Equal distances express equal rank. A batch preserves
+input order. With errors="return" only short or unknown inputs become
+exception objects. Invalid input and iterator errors still raise.
+The _textcat extension is an implementation detail.
 
 Repository history
 ------------------

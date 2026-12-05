@@ -1,5 +1,11 @@
-Version 0.4.0 - development
+Version 1.0.0rc1 - 5 December 2026
 
+- Ship Linux x86-64 and AArch64 wheels with the classifier and its standard
+  profiles. TextCat.from_default() locates bundled or system data and
+  supports an explicit TEXTCAT_DATA override.
+- Retain exact and low-distance matches, including ties, when linked to
+  libexttextcat 3.4.9. Reject embedded NUL consistently in consumed input.
+- Port the original Python 2 binding to CPython 3.10–3.15 and GNU C23.
 - Select active profiles at construction or through enabled_languages.
 - Return native fingerprint distances with classify_ranked.
 - Configure the minimum document size in bytes without reopening the database.

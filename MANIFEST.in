@@ -1,3 +1,5 @@
 include NEWS
 include benchmarks/classify_many.py
 recursive-include tests *.py
+include patches/*.patch packaging/*.spec
+include ci/build-native.sh ci/smoke.py

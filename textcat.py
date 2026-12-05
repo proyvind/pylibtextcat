@@ -1,10 +1,12 @@
 """Python bindings for the libexttextcat language classifier."""
 from itertools import compress
 import os
+from pathlib import Path
+import sys
 
 import _textcat
 
-__version__ = "0.4.0"
+__version__ = "1.0.0rc1"
 TextCat_version = _textcat.version
 __author__ = "Per Øyvind Karlsen"
 
@@ -73,6 +75,25 @@ def _select_languages(handle, selection):
 
 class TextCat:
     """Load a configuration and its fingerprints, optionally restricting the search."""
+
+    @classmethod
+    def from_default(cls, **options):
+        """Load TEXTCAT_DATA, packaged profiles, or the system profile database."""
+        override = os.environ.get("TEXTCAT_DATA")
+        if override is not None:
+            directory = Path(override)
+            return cls(directory / "fpdb.conf", directory, **options)
+        locations = [Path(__file__).resolve().with_name("_pylibtextcat_data")]
+        if _textcat.system_data:
+            locations.append(Path(_textcat.system_data))
+        locations.extend(Path(prefix) / "share" / "libexttextcat"
+                         for prefix in (sys.prefix, "/usr/local", "/usr"))
+        for directory in dict.fromkeys(locations):
+            config = directory / "fpdb.conf"
+            if config.is_file():
+                return cls(config, directory, **options)
+        raise FileNotFoundError("No libexttextcat profile database found. "
+                                "Set TEXTCAT_DATA to the directory containing fpdb.conf.")
 
     def __init__(self, conffile, prefix=None, *, enabled_languages=None,
                  min_document_size=None, utf8_aware=True):

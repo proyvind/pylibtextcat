@@ -1,5 +1,11 @@
 name: Build and test
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-24.04
@@ -16,15 +22,7 @@ jobs:
           uv venv --python ${{ matrix.python }} --seed "$RUNNER_TEMP/venv"
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - name: Build libexttextcat
-        working-directory: ${{ runner.temp }}
-        run: |
-          curl -fsSLO https://dev-www.libreoffice.org/src/libexttextcat/libexttextcat-3.4.9.tar.xz
-          echo '71e9a3cc6c4a270efd61d76281664341e1fb0412b591f1939516413a992d1e87  libexttextcat-3.4.9.tar.xz' | sha256sum -c -
-          tar xf libexttextcat-3.4.9.tar.xz
-          cd libexttextcat-3.4.9
-          ./configure --prefix="$RUNNER_TEMP/exttextcat"
-          make -j2
-          make install
+        run: bash ci/build-native.sh "$RUNNER_TEMP/exttextcat" stock
       - name: Install wheel and run tests
         env:
           CC: gcc
@@ -43,3 +41,27 @@ jobs:
         env:
           LD_LIBRARY_PATH: ${{ runner.temp }}/exttextcat/lib
         run: python -I -c 'import sys, textcat; assert not sys._is_gil_enabled()'
+
+  sanitizers:
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04
+    steps:
+      - run: apt-get update -qq && apt-get install -y build-essential pkg-config curl ca-certificates xz-utils git python3-dev python3-venv
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Instrument the native library and binding
+        env:
+          CC: gcc
+          CFLAGS: -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
+          LDFLAGS: -fsanitize=address,undefined
+          ASAN_OPTIONS: detect_leaks=0:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: |
+          bash ci/build-native.sh "$RUNNER_TEMP/exttextcat" fixed
+          export PKG_CONFIG_PATH="$RUNNER_TEMP/exttextcat/lib/pkgconfig"
+          export LD_LIBRARY_PATH="$RUNNER_TEMP/exttextcat/lib"
+          export TEXTCAT_DATA="$RUNNER_TEMP/exttextcat/share/libexttextcat"
+          export TEXTCAT_CREATEFP="$RUNNER_TEMP/exttextcat/bin/createfp"
+          python3 -m venv "$RUNNER_TEMP/asan-venv"
+          "$RUNNER_TEMP/asan-venv/bin/python" -m pip install .
+          cd "$RUNNER_TEMP"
+          LD_PRELOAD="$(gcc -print-file-name=libasan.so)" "$RUNNER_TEMP/asan-venv/bin/python" -I -X dev -m unittest discover -s "$GITHUB_WORKSPACE/tests" -v
