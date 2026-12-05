@@ -1,12 +1,27 @@
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
+#include <constants.h>
 #include <textcat.h>
 
 static constexpr char capsule_name[] = "textcat.classifier";
 
+typedef struct {
+    void *db;
+    PyThread_type_lock lock;
+    int min_document_size;
+} Classifier;
+
+static void destroy_classifier(Classifier *classifier)
+{
+    textcat_Done(classifier->db);
+    if (classifier->lock)
+        PyThread_free_lock(classifier->lock);
+    PyMem_Free(classifier);
+}
+
 static void release_classifier(PyObject *capsule)
 {
-    textcat_Done(PyCapsule_GetPointer(capsule, capsule_name));
+    destroy_classifier(PyCapsule_GetPointer(capsule, capsule_name));
 }
 
 static PyObject *open_classifier([[maybe_unused]] PyObject *module, PyObject *args)
@@ -14,63 +29,46 @@ static PyObject *open_classifier([[maybe_unused]] PyObject *module, PyObject *ar
     const char *config, *prefix;
     if (!PyArg_ParseTuple(args, "yy:open", &config, &prefix))
         return nullptr;
-    auto handle = special_textcat_Init(config, prefix);
-    if (!handle) {
-        PyErr_SetString(PyExc_OSError, "Cannot load configuration or fingerprint files");
-        return nullptr;
-    }
-    auto capsule = PyCapsule_New(handle, capsule_name, release_classifier);
-    if (!capsule)
-        textcat_Done(handle);
-    return capsule;
-}
 
-static PyObject *classify([[maybe_unused]] PyObject *module, PyObject *args)
-{
-    PyObject *capsule;
-    const char *data;
-    Py_ssize_t length, limit;
-    if (!PyArg_ParseTuple(args, "Oy#n:classify", &capsule, &data, &length, &limit))
-        return nullptr;
-    auto handle = PyCapsule_GetPointer(capsule, capsule_name);
-    if (!handle)
-        return nullptr;
-    if (limit < 0 || limit > length) {
-        PyErr_SetString(PyExc_ValueError, "size outside buffer");
+    void *db;
+    Py_BEGIN_ALLOW_THREADS
+    db = special_textcat_Init(config, prefix);
+    Py_END_ALLOW_THREADS
+    if (!db) {
+        PyErr_Format(PyExc_OSError, "Cannot load configuration %R or its fingerprints",
+                     PyTuple_GET_ITEM(args, 0));
         return nullptr;
     }
-    auto candidates = textcat_GetClassifyFullOutput(handle);
-    if (!candidates)
+    Classifier *classifier = PyMem_Malloc(sizeof(*classifier));
+    if (!classifier) {
+        textcat_Done(db);
         return PyErr_NoMemory();
-    const int count = textcat_ClassifyFull(handle, data, (size_t)limit, candidates);
-    PyObject *result = nullptr;
-    if (count <= 0) {
-        result = PyLong_FromLong(count);
-    } else if ((result = PyList_New(count))) {
-        for (int i = 0; i < count; ++i) {
-            auto name = PyUnicode_FromString(candidates[i].name);
-            if (!name) {
-                Py_CLEAR(result);
-                break;
-            }
-            PyList_SET_ITEM(result, i, name);
-        }
     }
-    textcat_ReleaseClassifyFullOutput(handle, candidates);
-    return result;
+    classifier->db = db;
+    classifier->min_document_size = MINDOCSIZE;
+    classifier->lock = PyThread_allocate_lock();
+    if (!classifier->lock) {
+        destroy_classifier(classifier);
+        return PyErr_NoMemory();
+    }
+    auto capsule = PyCapsule_New(classifier, capsule_name, release_classifier);
+    if (!capsule)
+        destroy_classifier(classifier);
+    return capsule;
 }
 
 static PyObject *languages([[maybe_unused]] PyObject *module, PyObject *capsule)
 {
-    auto handle = PyCapsule_GetPointer(capsule, capsule_name);
-    if (!handle)
+    Classifier *classifier = PyCapsule_GetPointer(capsule, capsule_name);
+    if (!classifier)
         return nullptr;
-    auto count = textcat_GetLanguageCount(handle);
+    auto count = textcat_GetLanguageCount(classifier->db);
+    // The database owns its immutable names for the lifetime of the capsule.
     auto result = PyList_New(count);
     if (!result)
         return nullptr;
     for (uint4 i = 0; i < count; ++i) {
-        auto name = PyUnicode_FromString(textcat_GetLanguageName(handle, i));
+        auto name = PyUnicode_FromString(textcat_GetLanguageName(classifier->db, i));
         if (!name) {
             Py_DECREF(result);
             return nullptr;
@@ -80,10 +78,223 @@ static PyObject *languages([[maybe_unused]] PyObject *module, PyObject *capsule)
     return result;
 }
 
+static PyObject *enabled_mask([[maybe_unused]] PyObject *module, PyObject *capsule)
+{
+    Classifier *classifier = PyCapsule_GetPointer(capsule, capsule_name);
+    if (!classifier)
+        return nullptr;
+    auto count = textcat_GetLanguageCount(classifier->db);
+    auto result = PyBytes_FromStringAndSize(nullptr, count);
+    if (!result)
+        return nullptr;
+    char *mask = PyBytes_AS_STRING(result);
+    Py_BEGIN_ALLOW_THREADS
+    PyThread_acquire_lock(classifier->lock, WAIT_LOCK);
+    for (uint4 i = 0; i < count; ++i)
+        mask[i] = (char)textcat_IsLanguageEnabled(classifier->db, i);
+    PyThread_release_lock(classifier->lock);
+    Py_END_ALLOW_THREADS
+    return result;
+}
+
+static PyObject *set_enabled_mask([[maybe_unused]] PyObject *module, PyObject *args)
+{
+    PyObject *capsule, *selection;
+    if (!PyArg_ParseTuple(args, "OS:set_enabled_mask", &capsule, &selection))
+        return nullptr;
+    Classifier *classifier = PyCapsule_GetPointer(capsule, capsule_name);
+    if (!classifier)
+        return nullptr;
+    auto count = textcat_GetLanguageCount(classifier->db);
+    const char *mask = PyBytes_AS_STRING(selection);
+    if (PyBytes_GET_SIZE(selection) != (Py_ssize_t)count) {
+        PyErr_SetString(PyExc_ValueError, "Expected one flag per fingerprint");
+        return nullptr;
+    }
+    for (uint4 i = 0; i < count; ++i) {
+        if (mask[i] != TC_TRUE && mask[i] != TC_FALSE) {
+            PyErr_SetString(PyExc_ValueError, "Language flags must be zero or one");
+            return nullptr;
+        }
+    }
+    // All indices and flags are valid before the first native write.
+    Py_BEGIN_ALLOW_THREADS
+    PyThread_acquire_lock(classifier->lock, WAIT_LOCK);
+    for (uint4 i = 0; i < count; ++i)
+        textcat_SetLanguageEnabled(classifier->db, i, mask[i]);
+    PyThread_release_lock(classifier->lock);
+    Py_END_ALLOW_THREADS
+    Py_RETURN_NONE;
+}
+
+static PyObject *minimum_size([[maybe_unused]] PyObject *module, PyObject *args)
+{
+    PyObject *capsule;
+    int value = 0;
+    if (!PyArg_ParseTuple(args, "O|i:minimum_size", &capsule, &value))
+        return nullptr;
+    Classifier *classifier = PyCapsule_GetPointer(capsule, capsule_name);
+    if (!classifier)
+        return nullptr;
+    bool update = PyTuple_GET_SIZE(args) == 2;
+    if (update && value < 1) {
+        PyErr_SetString(PyExc_ValueError, "min_document_size must be positive");
+        return nullptr;
+    }
+    int status = 0;
+    Py_BEGIN_ALLOW_THREADS
+    PyThread_acquire_lock(classifier->lock, WAIT_LOCK);
+    if (update) {
+        status = textcat_SetProperty(classifier->db, TCPROP_MINIMUM_DOCUMENT_SIZE, value);
+        if (status == 0)
+            classifier->min_document_size = value;
+    }
+    value = classifier->min_document_size;
+    PyThread_release_lock(classifier->lock);
+    Py_END_ALLOW_THREADS
+    if (status != 0) {
+        PyErr_SetString(PyExc_ValueError, "libexttextcat rejected min_document_size");
+        return nullptr;
+    }
+    return PyLong_FromLong(value);
+}
+
+static const char *document_bytes(PyObject *document, Py_ssize_t *length, Py_ssize_t index)
+{
+    if (PyUnicode_Check(document))
+        return PyUnicode_AsUTF8AndSize(document, length);
+    if (PyBytes_Check(document)) {
+        *length = PyBytes_GET_SIZE(document);
+        return PyBytes_AS_STRING(document);
+    }
+    if (index < 0)
+        PyErr_SetString(PyExc_TypeError, "buffer must be str or bytes");
+    else
+        PyErr_Format(PyExc_TypeError, "buffers[%zd] must be str or bytes", index);
+    return nullptr;
+}
+
+static int classify_document(Classifier *classifier, const char *data, Py_ssize_t length,
+                             candidate_t *candidates)
+{
+    int count;
+    // A call owns its candidate buffer. The database is shared with the setters.
+    Py_BEGIN_ALLOW_THREADS
+    PyThread_acquire_lock(classifier->lock, WAIT_LOCK);
+    count = textcat_ClassifyFull(classifier->db, data, (size_t)length, candidates);
+    PyThread_release_lock(classifier->lock);
+    Py_END_ALLOW_THREADS
+    return count;
+}
+
+static PyObject *matches(const candidate_t *candidates, int count, bool ranked)
+{
+    auto result = PyList_New(count);
+    if (!result)
+        return nullptr;
+    for (int i = 0; i < count; ++i) {
+        const candidate_t *match = &candidates[i];
+        auto item = ranked ? Py_BuildValue("(si)", match->name, match->score)
+                           : PyUnicode_FromString(match->name);
+        if (!item) {
+            Py_DECREF(result);
+            return nullptr;
+        }
+        PyList_SET_ITEM(result, i, item);
+    }
+    return result;
+}
+
+static PyObject *classify([[maybe_unused]] PyObject *module, PyObject *args)
+{
+    PyObject *capsule, *document, *size;
+    int ranked = 0;
+    if (!PyArg_ParseTuple(args, "OOO|p:classify", &capsule, &document, &size, &ranked))
+        return nullptr;
+    Classifier *classifier = PyCapsule_GetPointer(capsule, capsule_name);
+    if (!classifier)
+        return nullptr;
+    Py_ssize_t length;
+    const char *data = document_bytes(document, &length, -1);
+    if (!data)
+        return nullptr;
+    auto limit = PyNumber_AsSsize_t(size, nullptr);
+    if (limit == -1 && PyErr_Occurred())
+        return nullptr;
+    if (limit < 0) {
+        PyErr_SetString(PyExc_ValueError, "size outside buffer");
+        return nullptr;
+    }
+    if (limit > length) {
+        if (PyErr_WarnEx(PyExc_UserWarning, "size exceeds the buffer, processing the full buffer", 2) < 0)
+            return nullptr;
+        limit = length;
+    }
+    auto candidates = textcat_GetClassifyFullOutput(classifier->db);
+    if (!candidates)
+        return PyErr_NoMemory();
+    int count = classify_document(classifier, data, limit ? limit : length, candidates);
+    auto result = count > 0 ? matches(candidates, count, ranked) : PyLong_FromLong(count);
+    textcat_ReleaseClassifyFullOutput(classifier->db, candidates);
+    return result;
+}
+
+static PyObject *classify_many([[maybe_unused]] PyObject *module, PyObject *args)
+{
+    PyObject *capsule, *buffers, *failure;
+    int ranked;
+    if (!PyArg_ParseTuple(args, "OOpO:classify_many", &capsule, &buffers, &ranked, &failure))
+        return nullptr;
+    Classifier *classifier = PyCapsule_GetPointer(capsule, capsule_name);
+    if (!classifier)
+        return nullptr;
+    if (PyUnicode_Check(buffers) || PyBytes_Check(buffers)) {
+        PyErr_SetString(PyExc_TypeError, "buffers must be an iterable of documents");
+        return nullptr;
+    }
+    auto iterator = PyObject_GetIter(buffers);
+    if (!iterator)
+        return nullptr;
+    auto candidates = textcat_GetClassifyFullOutput(classifier->db);
+    if (!candidates) {
+        Py_DECREF(iterator);
+        return PyErr_NoMemory();
+    }
+    auto results = PyList_New(0);
+    PyObject *document;
+    while (results && (document = PyIter_Next(iterator))) {
+        auto index = PyList_GET_SIZE(results);
+        Py_ssize_t length;
+        const char *data = document_bytes(document, &length, index);
+        PyObject *item = nullptr;
+        if (data && PyErr_CheckSignals() == 0) {
+            int count = classify_document(classifier, data, length, candidates);
+            item = count > 0 ? matches(candidates, count, ranked)
+                             : PyObject_CallFunction(failure, "in", count, index);
+        }
+        Py_DECREF(document);
+        if (!item)
+            break;
+        int status = PyList_Append(results, item);
+        Py_DECREF(item);
+        if (status < 0)
+            break;
+    }
+    if (PyErr_Occurred())
+        Py_CLEAR(results);
+    textcat_ReleaseClassifyFullOutput(classifier->db, candidates);
+    Py_DECREF(iterator);
+    return results;
+}
+
 static PyMethodDef methods[] = {
     {"open", open_classifier, METH_VARARGS, "Load a fingerprint database."},
-    {"classify", classify, METH_VARARGS, "Classify UTF-8 bytes."},
     {"languages", languages, METH_O, "List fingerprint names."},
+    {"enabled_mask", enabled_mask, METH_O, "Read the active fingerprint flags."},
+    {"set_enabled_mask", set_enabled_mask, METH_VARARGS, "Replace the active fingerprint flags."},
+    {"minimum_size", minimum_size, METH_VARARGS, "Read or set the minimum document size."},
+    {"classify", classify, METH_VARARGS, "Classify a single document."},
+    {"classify_many", classify_many, METH_VARARGS, "Classify an iterable using one candidate buffer."},
     {}
 };
 
@@ -95,7 +306,14 @@ static int initialize(PyObject *module)
     return 0;
 }
 
-static PyModuleDef_Slot slots[] = {{Py_mod_exec, initialize}, {}};
+static PyModuleDef_Slot slots[] = {
+    {Py_mod_exec, initialize},
+#if PY_VERSION_HEX >= 0x030d0000
+    {Py_mod_gil, Py_MOD_GIL_NOT_USED},
+#endif
+    {}
+};
+
 static struct PyModuleDef definition = {
     PyModuleDef_HEAD_INIT,
     .m_name = "_textcat",

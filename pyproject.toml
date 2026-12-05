@@ -4,8 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pylibtextcat"
-version = "0.3.0"
+version = "0.4.0"
 description = "Python bindings for libexttextcat language identification"
+readme = {file = "README", content-type = "text/plain"}
 requires-python = ">=3.10"
 authors = [{name = "Per Øyvind Karlsen", email = "proyvind@moondrake.org"}]
 license-files = ["COPYING"]

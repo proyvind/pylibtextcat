@@ -1,11 +1,10 @@
 """Python bindings for the libexttextcat language classifier."""
+from itertools import compress
 import os
-import operator
-import warnings
 
 import _textcat
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 TextCat_version = _textcat.version
 __author__ = "Per Øyvind Karlsen"
 
@@ -15,35 +14,108 @@ class ShortException(Exception):
 
 
 class UnknownException(Exception):
-    """No fingerprint matches the input."""
+    """No fingerprint matches the input unambiguously."""
+
+
+def _classification_error(status, index=None):
+    if status == _textcat.SHORT:
+        error = ShortException
+        message = "Document too short for classification"
+    else:
+        error = UnknownException
+        message = "Unable to recognize the language"
+    if index is not None:
+        message = f"buffers[{index}]: {message}"
+    return error(message)
+
+
+def _raise_error(status, index):
+    raise _classification_error(status, index)
+
+
+def _checked(result):
+    if isinstance(result, int):
+        raise _classification_error(result)
+    return result
+
+
+def _select_languages(handle, selection):
+    names = _textcat.languages(handle)
+    if selection is None:
+        mask = b"\x01" * len(names)
+    else:
+        if isinstance(selection, str):
+            selection = (selection,)
+        elif isinstance(selection, (bytes, bytearray)):
+            raise TypeError("expected fingerprint names as str")
+        selected = frozenset(selection)
+        if any(not isinstance(name, str) for name in selected):
+            raise TypeError("expected fingerprint names as str")
+        unknown = selected.difference(names)
+        if unknown:
+            raise ValueError("unknown fingerprint names: " + ", ".join(sorted(unknown)))
+        mask = bytes(name in selected for name in names)
+    _textcat.set_enabled_mask(handle, mask)
 
 
 class TextCat:
-    """Load a configuration and its fingerprint files."""
+    """Load a configuration and its fingerprints, optionally restricting the search."""
 
-    def __init__(self, conffile, prefix=None):
+    def __init__(self, conffile, prefix=None, *, enabled_languages=None,
+                 min_document_size=None):
         directory = os.fsencode(prefix) if prefix is not None else b""
         if directory and not directory.endswith(b"/"):
             directory += b"/"
-        self._handle = _textcat.open(os.fsencode(conffile), directory)
+        handle = _textcat.open(os.fsencode(conffile), directory)
+        if min_document_size is not None:
+            _textcat.minimum_size(handle, min_document_size)
+        if enabled_languages is not None:
+            _select_languages(handle, enabled_languages)
+        self._handle = handle
 
     @property
     def languages(self):
-        """Fingerprint names in database order."""
+        """All fingerprint names in database order."""
         return _textcat.languages(self._handle)
+
+    @property
+    def enabled_languages(self):
+        """Active fingerprint names in database order. Assign None to enable all."""
+        handle = self._handle
+        return list(compress(_textcat.languages(handle), _textcat.enabled_mask(handle)))
+
+    @enabled_languages.setter
+    def enabled_languages(self, selection):
+        _select_languages(self._handle, selection)
+
+    @property
+    def min_document_size(self):
+        """Minimum input size required by the native fingerprint builder, in bytes."""
+        return _textcat.minimum_size(self._handle)
+
+    @min_document_size.setter
+    def min_document_size(self, size):
+        _textcat.minimum_size(self._handle, size)
 
     def classify(self, buffer, size=0):
         """Return candidate names. Size is a UTF-8 byte limit, with zero meaning all."""
-        data = buffer.encode("utf-8") if isinstance(buffer, str) else buffer
-        if not isinstance(data, bytes):
-            raise TypeError("buffer must be str or bytes")
-        size = operator.index(size) or len(data)
-        if size > len(data):
-            warnings.warn("size exceeds the buffer, processing the full buffer", stacklevel=2)
-            size = len(data)
-        result = _textcat.classify(self._handle, data, size)
-        if result == _textcat.SHORT:
-            raise ShortException("Document too short for classification")
-        if isinstance(result, int):
-            raise UnknownException("Unable to recognize the language")
-        return result
+        return _checked(_textcat.classify(self._handle, buffer, size, False))
+
+    def classify_ranked(self, buffer, size=0):
+        """Return (name, distance) pairs in order of increasing fingerprint distance."""
+        return _checked(_textcat.classify(self._handle, buffer, size, True))
+
+    def classify_many(self, buffers, *, ranked=False, errors="raise"):
+        """Classify an iterable of str or bytes, returning one result per document.
+
+        Use ranked=True for (name, distance) pairs. With errors="return",
+        short and unknown documents yield exception instances in their original
+        positions. Input and iterator errors always propagate.
+        """
+        if errors == "raise":
+            failure = _raise_error
+        elif errors == "return":
+            failure = _classification_error
+        else:
+            raise ValueError("errors must be 'raise' or 'return'")
+        return _textcat.classify_many(self._handle, buffers, ranked, failure)

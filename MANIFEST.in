@@ -1,0 +1,3 @@
+include NEWS
+include benchmarks/classify_many.py
+recursive-include tests *.py

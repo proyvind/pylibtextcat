@@ -6,7 +6,7 @@ jobs:
     container: ubuntu:26.04
     strategy:
       matrix:
-        python: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15", "3.13t", "3.14t", "3.15t"]
     steps:
       - run: apt-get update -qq && apt-get install -y build-essential pkg-config curl ca-certificates xz-utils git
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,3 +37,8 @@ jobs:
           python -m pip install dist/*.whl
           cd "$RUNNER_TEMP"
           python -m unittest discover -s "$GITHUB_WORKSPACE/tests" -v
+      - name: Verify that importing the extension keeps the GIL disabled
+        if: endsWith(matrix.python, 't')
+        env:
+          LD_LIBRARY_PATH: ${{ runner.temp }}/exttextcat/lib
+        run: python -I -c 'import sys, textcat; assert not sys._is_gil_enabled()'

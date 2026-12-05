@@ -28,8 +28,60 @@ order. Results depend on the fingerprint database. The optional size
 limits the UTF-8 byte count. ShortException and UnknownException report
 insufficient input and an unrecognized language, respectively.
 
+Selecting profiles and scoring matches
+--------------------------------------
+Use the fingerprint names from classifier.languages. The enabled_languages
+property lists the active profiles in database order and accepts a single
+name or an iterable of names. The whole selection is validated before it
+takes effect. Assign None to restore all profiles or [] to disable them.
+
+    classifier.enabled_languages = ["nb--utf8", "nn--utf8", "da--utf8"]
+    text = "Dette er ganske så norsk, men også litt dansk."
+    for name, distance in classifier.classify_ranked(text):
+        print(name, distance)
+
+classify_ranked accepts the same input and optional byte limit as classify.
+It returns (name, integer distance) pairs for the candidates accepted by
+libexttextcat. The closest fingerprint has the lowest distance. The values
+measure differences between n-gram rankings and have no probability scale.
+A restricted search can assign an out-of-scope document to an active
+language. Use a restriction when you know the possible input languages.
+
+Both the search set and the minimum document size can be set at creation
+or changed later. The minimum is a positive integer in bytes. The native
+classifier checks it on the input and again while preparing the fingerprint.
+
+    classifier = TextCat(data / "fpdb.conf", data,
+                         enabled_languages=["en--utf8", "nb--utf8"],
+                         min_document_size=40)
+    classifier.min_document_size = 80
+
+Classifying multiple documents
+------------------------------
+classify_many consumes an iterable of str or bytes once, reuses a native
+candidate buffer, and returns a list in input order. Set ranked=True to
+get distances. By default, the first short or unknown document raises
+ShortException or UnknownException with its zero-based index.
+
+    from textcat import ShortException, UnknownException
+
+    results = classifier.classify_many(documents, ranked=True, errors="return")
+    for index, result in enumerate(results):
+        if isinstance(result, (ShortException, UnknownException)):
+            print(index, str(result))
+        else:
+            print(index, result)
+
+With errors="return", short and unknown documents keep their positions.
+Invalid input types and errors raised by the input iterator propagate.
+Each document uses the settings in effect when its classification starts.
+The native comparison releases the GIL. One classifier serializes access
+to its database. Separate classifiers can compare documents in parallel.
+
 Run "python -m unittest" after installation. Set TEXTCAT_DATA to the
-directory containing fpdb.conf and the installed fingerprint files.
+directory containing fpdb.conf and the installed fingerprint files. Run
+"python benchmarks/classify_many.py /path/to/langclass/ShortTexts" from
+the checkout to compare individual and batch calls on 50 text excerpts.
 
 Repository history
 ------------------
