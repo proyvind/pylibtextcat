@@ -6,7 +6,7 @@ import sys
 
 import _textcat
 
-__version__ = "1.0.0"
+__version__ = "1.0.0rc1"
 TextCat_version = _textcat.version
 __author__ = "Per Øyvind Karlsen"
 

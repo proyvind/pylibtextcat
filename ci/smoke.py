@@ -7,7 +7,7 @@ import tempfile
 
 from textcat import TextCat, __version__, create_fingerprint
 
-assert __version__ == importlib.metadata.version("pylibtextcat") == sys.argv[1]
+assert __version__ == importlib.metadata.version("pylibtextcat3") == sys.argv[1]
 assert "TEXTCAT_DATA" not in os.environ
 default = TextCat.from_default()
 assert "nb--utf8" in default.languages and len(default.languages) >= 150

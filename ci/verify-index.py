@@ -12,7 +12,7 @@ expected = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
             for p in Path(directory).iterdir() if p.is_file()}
 if len(expected) != 19:
     raise SystemExit(f"Expected 18 wheels and one sdist, found {len(expected)} files")
-url = f"https://{index}/pypi/pylibtextcat/{version}/json"
+url = f"https://{index}/pypi/pylibtextcat3/{version}/json"
 for attempt in range(24):
     try:
         with urlopen(url, timeout=20) as response:

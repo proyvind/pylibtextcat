@@ -1,3 +1,9 @@
+pylibtextcat3
+=============
+
+Python bindings for language identification and fingerprint training with
+libexttextcat. Install pylibtextcat3 and import textcat in Python.
+
 Per Øyvind Karlsen <proyvind@moondrake.org> wrote the first version of
 pylibtextcat on 17 June 2008 at the request of Alex Brasetvik (AlexB in
 #linux.no on EFnet). The pure-Python implementation of TextCat that Alex
@@ -7,9 +13,9 @@ called libtextcat directly.
 Per Øyvind remembers Alex thanking him for the dramatic speedup he saw
 in his work. Alex also contributed the original regression test suite.
 
-Installing and using pylibtextcat
---------------------------------
-Install with "python -m pip install pylibtextcat". The Linux manylinux
+Installing and using pylibtextcat3
+---------------------------------
+Install with "python -m pip install pylibtextcat3". The Linux manylinux
 wheels for x86-64 and AArch64 include libexttextcat and its standard
 language profiles. They support CPython 3.10 through 3.15 and the
 free-threaded builds of CPython 3.13 through 3.15.
@@ -28,9 +34,9 @@ directories. Constructor options work with from_default as well.
 For a source or RPM build, install CPython development headers, pkg-config,
 a compiler that accepts -std=gnu23 (e.g. GCC 14 or newer), libexttextcat
 >= 3.4.9 development files, and the distribution's profile database.
-Run "python -m pip install --no-binary pylibtextcat pylibtextcat". Set
+Run "python -m pip install --no-binary pylibtextcat3 pylibtextcat3". Set
 PKG_CONFIG_PATH and the runtime library search path for a custom prefix.
-The RPM spec is in packaging/pylibtextcat.spec. Wheel builds include the
+The RPM spec is in packaging/pylibtextcat3.spec. Wheel builds include the
 upstream license and credits alongside the profiles.
 
 To use a custom database, pass its configuration and directory explicitly.
@@ -143,7 +149,10 @@ the checkout to compare individual and batch calls on 50 text excerpts.
 
 Migrating from 0.2 to 1.0
 -------------------------
-The distribution is named pylibtextcat and the public import is textcat.
+Change the distribution name in dependency lists from pylibtextcat to
+pylibtextcat3. Keep existing "import textcat" statements. Both distributions
+install the same Python module. When upgrading an existing environment,
+run "python -m pip uninstall pylibtextcat" before installing pylibtextcat3.
 textcat.__version__ is the Python package version. textcat.TextCat_version
 identifies the linked native library.
 Existing TextCat(conffile, prefix) and classify(text, size=0) calls carry
