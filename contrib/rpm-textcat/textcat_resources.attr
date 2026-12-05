@@ -1,0 +1,3 @@
+%__textcat_resources_requires %{?_textcat_python}%{!?_textcat_python:/usr/bin/python3} %{_rpmconfigdir}/rpm-textcat file-requires
+%__textcat_resources_protocol multifile
+%__textcat_resources_path     %{?_textcat_resources_path}%{!?_textcat_resources_path:^$}

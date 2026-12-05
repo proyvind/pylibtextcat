@@ -1,0 +1,17 @@
+<grammar xmlns="http://relaxng.org/ns/structure/1.0" datatypeLibrary="http://www.w3.org/2001/XMLSchema-datatypes">
+  <include href="common/types.rng"/>
+  <start><ref name="collection"/></start>
+  <define name="collection">
+    <element name="collection">
+      <optional><attribute name="id"><data type="ID"/></attribute></optional>
+      <zeroOrMore><ref name="record"/></zeroOrMore>
+    </element>
+  </define>
+  <define name="record">
+    <element name="record"><interleave>
+      <element name="title"><text/></element>
+      <choice><externalRef href="body.rng"/><empty/></choice>
+      <optional><attribute name="number"><data type="integer"/></attribute></optional>
+    </interleave></element>
+  </define>
+</grammar>

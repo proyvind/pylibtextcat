@@ -1,0 +1,34 @@
+Name:           textcat-formats-probe
+Version:        1
+Release:        1
+Summary:        File dependency integration fixtures
+License:        BSD-3-Clause
+BuildArch:      noarch
+
+%description
+Consumer with local, cross-package and conditional references.
+
+%package data
+Summary:        Inputs referenced by the consumer
+%description data
+This package owns the resources used by the test consumer.
+
+%install
+d=%{buildroot}/usr/share/textcat-formats
+mkdir -p "$d/consumer" "$d/provider"
+for f in view schema link unrelated.xsl; do
+    install -m644 "%{_sourcedir}/resources/$f" "$d/consumer/$f"
+done
+printf '<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"/>\n' > "$d/consumer/same-package"
+for f in layout.xsl types.rng leaf.rng start.o libaccent.so; do
+    touch "$d/provider/$f"
+done
+
+%files
+%{_datadir}/textcat-formats/consumer/
+%files data
+%{_datadir}/textcat-formats/provider/
+
+%changelog
+* Sat Dec 05 2026 pylibtextcat contributors - 1-1
+- Cover dependencies between binary subpackages.

@@ -1,7 +1,7 @@
 Name:           rpm-textcat-generator
-Version:        0.1
+Version:        0.2
 Release:        1%{?dist}
-Summary:        Opt-in file fingerprinting for RPM dependency generators
+Summary:        RPM file dependency generator for stylesheets, schemas and GNU ld inputs
 License:        BSD-3-Clause
 URL:            https://github.com/proyvind/pylibtextcat
 Source0:        %{name}-%{version}.tar.gz
@@ -10,12 +10,13 @@ BuildRequires:  make
 BuildRequires:  python3dist(pylibtextcat3) >= 1
 Requires:       python3dist(pylibtextcat3) >= 1
 Requires:       rpm-build >= 4.20
-Requires:       perl-generators
+Suggests:       perl-generators
 
 %description
-Recognise text file types from byte n-grams and run a single-file dependency
-extractor for matching files. The included RPM file attribute lets a spec
-select directories containing Perl hooks with generic text magic.
+Identify local stylesheet, schema and linker inputs under directories selected
+by a package spec. Generate per-file requirements for XSLT, RELAX NG XML and
+native GNU ld input scripts. A separate attribute can use Fedora's Perl
+extractor for extensionless hooks.
 
 %prep
 %autosetup
@@ -31,11 +32,16 @@ select directories containing Perl hooks with generic text magic.
 
 %files
 %license COPYING
-%doc contrib/rpm-textcat/README.md
+%doc contrib/rpm-textcat/README.md contrib/rpm-textcat/VALIDATION.md
 %{_rpmconfigdir}/rpm-textcat
+%{_rpmconfigdir}/rpm_textcat_resources.py
+%{_rpmconfigdir}/fileattrs/textcat_resources.attr
 %{_rpmconfigdir}/fileattrs/textcat_perl.attr
 %{_rpmconfigdir}/textcat-profiles/
 
 %changelog
+* Sat Dec 05 2026 pylibtextcat contributors - 0.2-1
+- Extract local dependencies from XSLT, RELAX NG and native GNU ld inputs.
+
 * Sat Dec 05 2026 pylibtextcat contributors - 0.1-1
 - Package the optional content-based RPM dependency helper.

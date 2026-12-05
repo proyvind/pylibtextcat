@@ -1,0 +1,5 @@
+<grammar xmlns="http://relaxng.org/ns/structure/1.0" xml:base="../">
+  <include href="provider/types.rng"/>
+  <start><externalRef xml:base="provider/" href="leaf.rng"/></start>
+  <note xmlns="urn:example:documentation"><externalRef xmlns="http://relaxng.org/ns/structure/1.0" href="example-only.rng"/></note>
+</grammar>

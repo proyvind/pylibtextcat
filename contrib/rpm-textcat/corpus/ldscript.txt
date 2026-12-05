@@ -1,0 +1,9 @@
+/* Native linker input files for the sample SDK. */
+OUTPUT_FORMAT(elf64-x86-64)
+GROUP ( /usr/lib64/libcanvas.so.3 /usr/lib64/canvas_support.a AS_NEEDED ( /usr/lib64/libpaint.so.2 ) )
+INPUT ( /usr/lib64/startup.o )
+/* An alternative for a static toolchain. */
+OUTPUT_ARCH(i386:x86-64)
+INPUT ( /usr/lib64/libwidget.a /usr/lib64/libcolor.a )
+GROUP ( /usr/lib64/libsample.so.1 AS_NEEDED ( /usr/lib64/libplatform.so.2 ) )
+INCLUDE /usr/share/example/memory.ld

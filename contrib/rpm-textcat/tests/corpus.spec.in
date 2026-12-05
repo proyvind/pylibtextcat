@@ -1,0 +1,23 @@
+Name:           textcat-fedora-corpus-probe
+Version:        1
+Release:        1
+Summary:        Unmodified Fedora corpus inputs for metadata comparison
+License:        LicenseRef-Fedora-validation-inputs
+ExclusiveArch:  x86_64
+
+%description
+Local test fixture. Files retain the licensing of their original Fedora packages.
+
+%install
+mkdir -p "%{buildroot}"
+cp -a "%{_sourcedir}/payload/." "%{buildroot}/"
+
+%files
+/usr/lib64/*
+/usr/share/libvirt/schemas/cpu.rng
+/usr/share/sgml/docbook/xsl-stylesheets-1.79.2/html/chunk.xsl
+/usr/share/yelp-xsl/xslt/docbook/html/db2html.xsl
+
+%changelog
+* Sat Dec 05 2026 pylibtextcat contributors - 1-1
+- Compare file requirements on original Fedora files.

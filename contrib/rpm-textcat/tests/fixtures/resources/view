@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<t:transform xmlns:t="http://www.w3.org/1999/XSL/Transform" version="3.0">
+  <t:import href="../provider/layout.xsl"/>
+  <t:include href="same-package"/>
+  <t:include href="optional.xsl" use-when="false()"/>
+  <t:template match="/"><out/></t:template>
+</t:transform>

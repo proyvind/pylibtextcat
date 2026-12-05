@@ -1,0 +1,18 @@
+<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:import href="library/layout.xsl"/>
+  <xsl:include href="common/numbers.xsl"/>
+  <xsl:param name="heading" select="'Inventory'"/>
+  <xsl:template match="/">
+    <html><body><h1><xsl:value-of select="$heading"/></h1>
+      <xsl:apply-templates select="collection/entry"/>
+    </body></html>
+  </xsl:template>
+  <xsl:template match="entry">
+    <xsl:variable name="code" select="@id"/>
+    <div><xsl:attribute name="id"><xsl:value-of select="$code"/></xsl:attribute>
+      <xsl:choose><xsl:when test="title"><xsl:value-of select="title"/></xsl:when>
+      <xsl:otherwise><xsl:text>Untitled</xsl:text></xsl:otherwise></xsl:choose>
+      <xsl:for-each select="note"><p><xsl:apply-templates/></p></xsl:for-each>
+    </div>
+  </xsl:template>
+</xsl:stylesheet>

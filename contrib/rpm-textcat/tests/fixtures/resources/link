@@ -1,0 +1,2 @@
+/* Native input file for the packaging test. */
+GROUP ( /usr/share/textcat-formats/provider/start.o AS_NEEDED ( /usr/share/textcat-formats/provider/libaccent.so ) -lunresolved )
