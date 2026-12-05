@@ -83,7 +83,7 @@ jobs:
           docker run --rm -v "$PWD:/project:ro" -v "$PWD/sdist:/sdist:ro" -v "$PWD/rpms:/rpms" "$FEDORA" bash /project/ci/rpm.sh "$VERSION"
       - name: Install the binary RPM in a fresh Fedora container
         run: |
-          docker run --rm -e VERSION -v "$PWD/rpms:/rpms:ro" -v "$PWD/ci:/ci:ro" "$FEDORA" bash -ec 'dnf -y install /rpms/*.x86_64.rpm; rpm -q libexttextcat python3-pylibtextcat; python3 -I /ci/smoke.py "$VERSION"'
+          docker run --rm -e VERSION -v "$PWD/rpms:/rpms:ro" -v "$PWD/ci:/ci:ro" "$FEDORA" bash -ec 'dnf -y install /rpms/python3-pylibtextcat-[0-9]*.x86_64.rpm; rpm -q libexttextcat python3-pylibtextcat; python3 -I /ci/smoke.py "$VERSION"'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: rpms
@@ -106,7 +106,12 @@ jobs:
         run: |
           cd assets
           test "$(find . -name '*.whl' | wc -l)" -eq 18
-          test "$(find . -name '*.rpm' | wc -l)" -eq 2
+          compgen -G 'python3-pylibtextcat-[0-9]*.x86_64.rpm' >/dev/null
+          compgen -G 'python-pylibtextcat-[0-9]*.src.rpm' >/dev/null
+          for rpm in *'~'*.rpm; do
+            [[ -e "$rpm" ]] || continue
+            mv -- "$rpm" "${rpm//\~/\-}"
+          done
           test -f "pylibtextcat-$VERSION.tar.gz"
           sha256sum *.whl *.tar.gz *.rpm > SHA256SUMS
           tag="v$VERSION"
@@ -117,7 +122,8 @@ jobs:
           else
             flags=()
             if [[ "$VERSION" == *rc* ]]; then flags+=(--prerelease); fi
-            gh release create "$tag" --target "$GITHUB_SHA" --title "pylibtextcat $VERSION" --notes-file ../NEWS "${flags[@]}" *.whl *.tar.gz *.rpm SHA256SUMS
+            awk 'NR > 1 && /^Version / {exit} {print}' ../NEWS > "$RUNNER_TEMP/release-notes"
+            gh release create "$tag" --target "$GITHUB_SHA" --title "pylibtextcat $VERSION" --notes-file "$RUNNER_TEMP/release-notes" "${flags[@]}" *.whl *.tar.gz *.rpm SHA256SUMS
           fi
   index:
     needs: [source, github]
@@ -135,3 +141,21 @@ jobs:
         with:
           repository-url: ${{ needs.source.outputs.environment == 'testpypi' && 'https://test.pypi.org/legacy/' || 'https://upload.pypi.org/legacy/' }}
           skip-existing: true
+  installed-from-index:
+    needs: [source, index]
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.source.outputs.version }}
+      INDEX: ${{ needs.source.outputs.environment == 'testpypi' && 'test.pypi.org' || 'pypi.org' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {name: source, path: dist}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {pattern: wheels-*, path: dist, merge-multiple: true}
+      - name: Check all public digests and install from the package index
+        run: |
+          python3 ci/verify-index.py "$INDEX" "$VERSION" dist
+          python3 -m venv "$RUNNER_TEMP/published"
+          "$RUNNER_TEMP/published/bin/pip" --isolated install --no-deps --only-binary=:all: --index-url "https://$INDEX/simple/" "pylibtextcat==$VERSION"
+          "$RUNNER_TEMP/published/bin/python" -I ci/smoke.py "$VERSION"

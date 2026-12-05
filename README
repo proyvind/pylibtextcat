@@ -144,6 +144,8 @@ the checkout to compare individual and batch calls on 50 text excerpts.
 Migrating from 0.2 to 1.0
 -------------------------
 The distribution is named pylibtextcat and the public import is textcat.
+textcat.__version__ is the Python package version. textcat.TextCat_version
+identifies the linked native library.
 Existing TextCat(conffile, prefix) and classify(text, size=0) calls carry
 over to Python 3. The names returned by classify are str. Use bytes for
 an already encoded document. Lengths and size limits are measured in

@@ -31,6 +31,8 @@ class BuildTextCat(build_ext):
         datadir = "" if os.environ.get("PYLIBTEXTCAT_BUNDLE_DATA") else pkg_config("--variable=pkgdatadir")
         literal = "".join(f"\\{byte:03o}" for byte in os.fsencode(datadir))
         extension.define_macros = [("PYLIBTEXTCAT_DATADIR", f'"{literal}"')]
+        # This single translation unit also depends on the selected pkg-config prefix.
+        self.force = True
         super().build_extension(extension)
 
 
