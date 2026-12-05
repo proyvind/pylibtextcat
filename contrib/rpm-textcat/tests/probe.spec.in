@@ -1,0 +1,27 @@
+Name:           textcat-generator-probe
+Version:        1
+Release:        1
+Summary:        Integration fixture for file-level dependency extraction
+License:        BSD-3-Clause
+BuildArch:      noarch
+
+%description
+Extensionless, non-executable build hooks and control files.
+
+%install
+d=%{buildroot}%{_libexecdir}/textcat-probe
+mkdir -p "$d"
+install -m644 "%{_sourcedir}/perl-hook" "$d/editor's hook"
+install -m644 "%{_sourcedir}/python-hook" "$d/python-hook"
+install -m644 "%{_sourcedir}/notes" "$d/notes"
+printf 'use strict;\n' > "$d/tiny"
+mkdir -p "%{buildroot}%{_datadir}/textcat-probe"
+install -m644 "%{_sourcedir}/perl-hook" "%{buildroot}%{_datadir}/textcat-probe/outside"
+
+%files
+%{_libexecdir}/textcat-probe/
+%{_datadir}/textcat-probe/
+
+%changelog
+* Sat Dec 05 2026 pylibtextcat contributors - 1-1
+- Exercise file-level dependencies for extensionless hooks.

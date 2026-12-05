@@ -1,0 +1,5 @@
+%__textcat_perl_requires %{?_textcat_python}%{!?_textcat_python:/usr/bin/python3} %{_rpmconfigdir}/rpm-textcat generate --by-fd perl %{_rpmconfigdir}/perl.req
+%__textcat_perl_protocol multifile
+%__textcat_perl_mime     ^text/plain$
+%__textcat_perl_path     %{?_textcat_perl_path}%{!?_textcat_perl_path:^$}
+%__textcat_perl_flags    magic_and_path

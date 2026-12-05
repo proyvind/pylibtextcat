@@ -1,0 +1,26 @@
+set -eu
+directory=${1:-.}
+shift
+for entry in "$directory"/*; do
+    [ -f "$entry" ] || continue
+    case "$entry" in
+        *.bak) continue ;;
+        *) printf '%s\n' "$entry" ;;
+    esac
+done
+
+list_inputs() {
+    while IFS= read -r input; do
+        if [ -n "$input" ] && [ -r "$input" ]; then
+            name=${input##*/}
+            printf '%s\t%s\n' "$name" "$input"
+        else
+            printf 'unreadable input: %s\n' "$input" >&2
+        fi
+    done
+}
+if [ "$#" -gt 0 ]; then
+    for path do
+        printf '%s\n' "$path"
+    done | list_inputs
+fi

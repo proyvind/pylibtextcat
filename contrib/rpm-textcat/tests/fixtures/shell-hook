@@ -1,0 +1,12 @@
+set -eu
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --quiet) quiet=yes ;;
+        --verbose) quiet=no ;;
+        *) printf 'unknown argument %s\n' "$1" >&2; exit 1 ;;
+    esac
+    shift
+done
+if [ "${quiet:-no}" = no ]; then
+    printf '%s\n' 'ready to publish'
+fi

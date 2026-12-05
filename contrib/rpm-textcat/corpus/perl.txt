@@ -1,0 +1,62 @@
+use strict;
+use warnings;
+use File::Basename qw(basename dirname);
+use File::Spec;
+use List::Util qw(sum);
+use Scalar::Util qw(looks_like_number);
+
+sub collect_names {
+    my ($directory, @entries) = @_;
+    my %seen;
+    for my $entry (@entries) {
+        my $path = File::Spec->catfile($directory, $entry);
+        next unless -f $path;
+        $seen{basename($path)}++;
+    }
+    return sort keys %seen;
+}
+
+my @paths = @ARGV;
+for my $name (collect_names('.', @paths)) {
+    print "$name\n";
+}
+
+package Build::Inventory;
+use strict;
+use warnings;
+use Carp qw(croak);
+sub new {
+    my ($class, %args) = @_;
+    return bless { files => [], %args }, $class;
+}
+sub remember {
+    my ($self, $name) = @_;
+    croak 'missing filename' unless defined $name;
+    push @{ $self->{files} }, $name;
+}
+1;
+
+use Getopt::Long;
+use POSIX qw(strftime);
+my $verbose = 0;
+GetOptions('verbose!' => \$verbose) or die "bad option\n";
+while (my $record = <STDIN>) {
+    chomp $record;
+    my @fields = split /:/, $record;
+    next unless @fields == 3;
+    my ($user, $stamp, $count) = @fields;
+    printf "%s\t%d\n", $user, $count if $verbose;
+}
+
+use Cwd qw(abs_path);
+sub read_list {
+    my ($file) = @_;
+    open my $fh, '<', $file or die "$file: $!";
+    my @names;
+    while (my $row = <$fh>) {
+        chomp $row;
+        push @names, $row if length $row;
+    }
+    close $fh or warn $!;
+    return \@names;
+}

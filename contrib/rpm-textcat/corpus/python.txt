@@ -1,0 +1,49 @@
+from collections import Counter
+from pathlib import Path
+import sys
+
+def inventory(directory, suffix):
+    counts = Counter()
+    for entry in Path(directory).iterdir():
+        if entry.is_file() and entry.name.endswith(suffix):
+            counts[entry.stem] += 1
+    return counts
+
+class Summary:
+    def __init__(self, items):
+        self.items = list(items)
+
+    def display(self):
+        for name, count in sorted(self.items):
+            print(f"{name}: {count}")
+
+def main(arguments):
+    if len(arguments) != 2:
+        raise ValueError("supply a directory and suffix")
+    result = inventory(*arguments)
+    Summary(result.items()).display()
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
+
+import argparse
+import dataclasses
+from typing import Iterable
+
+@dataclasses.dataclass
+class Item:
+    title: str
+    visible: bool = True
+
+def visible_titles(items: Iterable[Item]) -> list[str]:
+    return [item.title for item in items if item.visible]
+
+def parse_records(stream):
+    for number, line in enumerate(stream, start=1):
+        key, sep, value = line.strip().partition("=")
+        if not sep:
+            continue
+        yield number, key, value
+
+with open("records.txt", encoding="utf-8") as source:
+    mapping = {key: value for _, key, value in parse_records(source)}

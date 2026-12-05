@@ -1,0 +1,17 @@
+use warnings;
+use strict;
+use Digest::SHA qw(sha256_hex);
+use File::Find;
+
+sub verify_entry {
+    my ($expected, $payload) = @_;
+    my $actual = sha256_hex($payload);
+    return $actual eq $expected;
+}
+
+my %verified;
+for my $line (<STDIN>) {
+    chomp $line;
+    my ($key, $text) = split /\t/, $line, 2;
+    $verified{$key} = verify_entry($key, $text);
+}
